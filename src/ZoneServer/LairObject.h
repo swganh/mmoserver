@@ -111,6 +111,7 @@ public:
     // 1.2 m apart across the way the lair faces; others at the lair, spread
     // by the creature at random (lair_creatures_max_spawn_distance).
     glm::vec3	slotPosition(int32 slot);
+    std::vector<glm::vec3>	mSlotPositions;	// lair_slot_positions
 
     void	creatureDied(uint64 creatureId) { if (!mStageEnd.empty()) { reportedDead(creatureId); } }
     bool	requestAssistance(uint64 targetId, uint64 sourceId) const;

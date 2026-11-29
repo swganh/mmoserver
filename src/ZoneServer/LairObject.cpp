@@ -44,6 +44,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include <algorithm>
 #include <cassert>
+#include <cstdio>
 #include <cmath>
 #include <sstream>
 #include <string>
@@ -437,6 +438,11 @@ void LairObject::spawn(void)
 
 glm::vec3 LairObject::slotPosition(int32 slot)
 {
+    // Spots of its own for its slots (lair_slot_positions), where listed.
+    if (slot >= 0 && slot < static_cast<int32>(mSlotPositions.size()))
+    {
+        return mSlotPositions[slot];
+    }
     if (!keepsHeight() || mWaveSize <= 1)
     {
         return mPosition;
@@ -738,6 +744,23 @@ void LairObject::respawn(void)
             }
             mStage = 0;
             mNextWaveAt = 0;
+        }
+
+        // Spots of its own for its wave slots: "x,y,z;x,y,z;..." in the same
+        // coordinates as the lair (its cell's in a cell).
+        mSlotPositions.clear();
+        if (this->hasInternalAttribute("lair_slot_positions"))
+        {
+            std::stringstream spots(this->getInternalAttribute<std::string>("lair_slot_positions"));
+            std::string spot;
+            while (std::getline(spots, spot, ';'))
+            {
+                glm::vec3 p;
+                if (std::sscanf(spot.c_str(), "%f,%f,%f", &p.x, &p.y, &p.z) == 3)
+                {
+                    mSlotPositions.push_back(p);
+                }
+            }
         }
 
         // We do not spawn any babys yet.

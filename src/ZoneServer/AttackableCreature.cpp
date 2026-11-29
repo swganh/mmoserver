@@ -773,7 +773,7 @@ PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnore
     {
         PlayerObject* player = dynamic_cast<PlayerObject*>(*it);
         if (!player || !player->isConnected() || player->isDead() || player->isIncapacitated()
-                || (player->isIgnoredByNpcs() && !includeIgnored))
+                || (player->isIgnoredByNpcs() && !includeIgnored) || !_sameBuilding(player))
         {
             continue;
         }
@@ -811,7 +811,12 @@ bool AttackableCreature::_withinLeash(CreatureObject* target) const
 {
     if (mFixedInPlace)
     {
-        // It does not move: the target within reach of where it stands.
+        // It does not move: the target within reach of where it stands, and
+        // in the same building if it is in one.
+        if (!_sameBuilding(target))
+        {
+            return false;
+        }
         return glm::distance(getWorldPosition(), target->getWorldPosition()) <= _leash() + getWeaponMaxRange();
     }
     return glm::distance(getHomePosition(), target->mPosition) <= _leash() + getWeaponMaxRange();
@@ -925,6 +930,18 @@ void AttackableCreature::_walkTo(const glm::vec3& destination, float speed, uint
     setPositionOffset((destination - mPosition) / static_cast<float>(steps));
     setRoamingSteps(steps);
     enableHoming();
+}
+
+// A creature in a cave or bunker sees only who is in the same building:
+// the server has no walls, and distance alone let it shoot through rock at
+// players outside. Outdoors, everyone counts.
+bool AttackableCreature::_sameBuilding(const Object* other) const
+{
+    if (getParentId() == 0)
+    {
+        return true;
+    }
+    return other->getParentId() != 0 && other->getRootParent() == getRootParent();
 }
 
 // A world position in this creature's cell's coordinates: the inverse of

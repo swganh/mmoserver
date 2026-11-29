@@ -354,17 +354,23 @@ ROOM_SPREAD = 1
 
 
 def rooms():
-    """Migration 083, Tuskens inside the fort's rooms:
+    """Tuskens inside the fort's rooms, one migration per batch of marks
+    (the CSV's migration column):
 
-    python3 tools/reference/fort_tusken_sql.py --rooms > mmoserverdb/migrations/083_fort_tusken_rooms.sql
+    python3 tools/reference/fort_tusken_sql.py --rooms 083 > mmoserverdb/migrations/083_fort_tusken_rooms.sql
+    python3 tools/reference/fort_tusken_sql.py --rooms 084 > mmoserverdb/migrations/084_fort_tusken_more_rooms.sql
     """
+    batch = sys.argv[sys.argv.index("--rooms") + 1]
     wiki_ids = {}
     with open(os.path.join(REF, "swganh_wiki", "tuskens.csv"), newline="") as f:
         for n, r in enumerate(csv.DictReader(f)):
             wiki_ids[r["key"]] = NPC_FIRST + n
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "fort_tusken_rooms.csv"), newline="") as f:
-        marks = list(csv.DictReader(f))
+        all_marks = list(csv.DictReader(f))
+    # Lair and attribute ids follow each mark's place in the whole list, so a
+    # batch keeps them whatever is added after it.
+    marks = [(n, m) for n, m in enumerate(all_marks) if m["migration"] == batch]
     out = sys.stdout
     out.write("""\
 -- Tuskens inside Fort Tusken's rooms (docs/SPAWNS.md, caves and dungeons).
@@ -378,7 +384,9 @@ def rooms():
 -- tools/reference/fort_tusken_sql.py --rooms; edit that, not this.
 --
 """ % ROOM_SPREAD)
-    for m in marks:
+    if batch != "083":
+        out.write("-- More spots (migration %s), to the groups of 083.\n--\n" % batch)
+    for _, m in marks:
         out.write("--   %-4s cell %s  %6s %5s %6s  tier %s, %s\n" % (m["room"], m["cell"], m["x"], m["y"], m["z"], m["tier"], m["size"]))
     out.write("--\n\nSET FOREIGN_KEY_CHECKS = 0;\n\n")
 
@@ -396,9 +404,9 @@ def rooms():
     out.write("INSERT IGNORE INTO swganh.creature_groups (id, creature_group_id, creature_id)\n  ")
     out.write("\n  UNION ALL ".join(groups) + ";\n\n")
     templates, lairs, attrs = [], [], []
-    attr_id = ROOM_ATTR_FIRST
-    for n, m in enumerate(marks):
+    for n, m in marks:
         lair_id = ROOM_LAIR_FIRST + n
+        attr_id = ROOM_ATTR_FIRST + 12 * n
         group = ROOM_GROUP_FIRST + int(m["tier"]) - 1
         templates.append("(%d, %s, 'global_outlaw_neutral_none', 'lair_n', '', '')" % (lair_id, sql_str(LAIR_OBJECT)))
         lairs.append("  (%d, %d, 9, 1, %d, %d, 1, %s, %s, %s, %s, %s)" % (

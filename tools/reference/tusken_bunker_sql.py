@@ -24,7 +24,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from creatures_sql import REF, sql_str  # noqa: E402
 from fort_tusken_sql import NPC_FIRST, LAIR_OBJECT, CYCLE_MS, ROOM_GROUP_FIRST  # noqa: E402
 
-SPAWN = 809            # Tatooine's whole-map spawn area (801 + its index)
+SPAWN = 801            # Tatooine's whole-map spawn area (087 was written with 809,
+                       # Talus's, by mistake; 088 moved its lairs here)
 LAIR_FIRST = 6301
 KING_GROUP = 6306
 KING_GROUP_ROW = 1401

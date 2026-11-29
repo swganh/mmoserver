@@ -99,5 +99,56 @@ def main():
     out.write("SET FOREIGN_KEY_CHECKS = 1;\n")
 
 
+# Around the bunker: wandering Tuskens placed at random in a square around
+# it (as the points of interest's lairs, migration 073), the low rooms' mix.
+OUTSIDE_SPAWN = 926
+OUTSIDE_HALF = 100
+OUTSIDE_LAIR = 6311
+OUTSIDE_LAIRS = 3
+OUTSIDE_ATTR_FIRST = 83201
+
+
+def outside():
+    """Migration 089, Tuskens around the bunker:
+
+    python3 tools/reference/tusken_bunker_sql.py --outside > mmoserverdb/migrations/089_tusken_bunker_outside.sql
+    """
+    out = sys.stdout
+    out.write("""\
+-- Tuskens around the Tusken bunker (docs/SPAWNS.md): its courtyard's pair
+-- (087) looked sparse from outside. %d wandering groups of three, the
+-- bunker's low rooms' mix (commoners, raiders and snipers, group %d), placed
+-- at random in a %d m square centred on the bunker (spawn area %d) as the
+-- points of interest's lairs are (073: lair_at_poi). Reconstructed, and data
+-- to tune: how many, and who. Written by tools/reference/tusken_bunker_sql.py
+-- --outside; edit that, not this.
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+INSERT IGNORE INTO swganh.spawns (id, spawn_x, spawn_z, spawn_width, spawn_length, spawn_planet, spawn_density)
+  SELECT %d, x - %d, z - %d, %d, %d, 8, 1 FROM swganh.buildings WHERE id = 4235596;
+
+""" % (OUTSIDE_LAIRS, ROOM_GROUP_FIRST, 2 * OUTSIDE_HALF, OUTSIDE_SPAWN, OUTSIDE_SPAWN, OUTSIDE_HALF, OUTSIDE_HALF, 2 * OUTSIDE_HALF, 2 * OUTSIDE_HALF))
+    out.write("INSERT IGNORE INTO swganh.lair_templates (id, lair_object_string, stf_name, stf_file, stf_detail_name, stf_detail_file)\n"
+              "  VALUES (%d, %s, 'global_outlaw_neutral_none', 'lair_n', '', '');\n\n" % (OUTSIDE_LAIR, sql_str(LAIR_OBJECT)))
+    out.write("INSERT IGNORE INTO swganh.lairs\n"
+              "  (id, creature_spawn_region, family, faction, lair_template, creature_group, count, spawn_x, spawn_y, spawn_z, spawn_dir_Y, spawn_dir_W)\n"
+              "  VALUES (%d, %d, 9, 1, %d, %d, %d, 0, 0, 0, 1, 0);\n\n" % (OUTSIDE_LAIR, OUTSIDE_SPAWN, OUTSIDE_LAIR, ROOM_GROUP_FIRST, OUTSIDE_LAIRS))
+    attrs = [("lair_fix_position", 0), ("lair_at_poi", 1), ("lair_invisible", 1),
+             ("lair_wave_size", 3), ("lair_passive_waves", 3),
+             ("lair_respawn_delay", CYCLE_MS), ("lair_creatures_max_spawn_distance", 15),
+             ("lair_creatures_respawn_delay", 60000), ("creature_xp", 0),
+             ("creature_health", 1000), ("creature_strength", 1000), ("creature_constitution", 1000)]
+    out.write("INSERT IGNORE INTO swganh.lair_attributes (id, lair_id, attribute_id, value, `order`)\n"
+              "  SELECT v.id, v.lair_id, a.id, v.value, 0 FROM (\n")
+    out.write("\n    UNION ALL ".join("    SELECT %d AS id, %d AS lair_id, %s AS name, %s AS value" % (OUTSIDE_ATTR_FIRST + k, OUTSIDE_LAIR, sql_str(a), sql_str(v)) if k == 0 else
+                                     "SELECT %d, %d, %s, %s" % (OUTSIDE_ATTR_FIRST + k, OUTSIDE_LAIR, sql_str(a), sql_str(v)) for k, (a, v) in enumerate(attrs)))
+    out.write("\n  ) v JOIN swganh.attributes a ON a.name = v.name;\n\n")
+    out.write("SET FOREIGN_KEY_CHECKS = 1;\n")
+
+
 if __name__ == "__main__":
-    main()
+    if "--outside" in sys.argv[1:]:
+        outside()
+    else:
+        main()

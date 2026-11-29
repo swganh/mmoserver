@@ -99,6 +99,13 @@ public:
     // A creature of this lair has just died (its corpse stays a few
     // minutes; reportedDead comes when it goes). A lair in waves counts it
     // now, so the next wave follows the last kill, not the last corpse.
+    // A lair inside a cave or bunker (lair_cell: the cell, its position the
+    // cell's own coordinates) or outdoors at a height of its own
+    // (lair_keep_height, a catwalk): placed at its stored height, not the
+    // terrain's; its creatures stand there and do not roam or chase.
+    float	mStoredHeight = 0.0f;
+    bool	keepsHeight(void) { return getParentId() != 0 || hasInternalAttribute("lair_keep_height"); }
+
     void	creatureDied(uint64 creatureId) { if (!mStageEnd.empty()) { reportedDead(creatureId); } }
     bool	requestAssistance(uint64 targetId, uint64 sourceId) const;
     void	requestLairAssistance(void) const;

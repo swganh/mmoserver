@@ -777,7 +777,8 @@ PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnore
         {
             continue;
         }
-        float distance = glm::distance(mPosition, player->mPosition);
+        // World positions: a creature or player may be in a cell.
+        float distance = glm::distance(getWorldPosition(), player->getWorldPosition());
         if (distance <= nearestDistance)
         {
             nearest = player;
@@ -808,6 +809,11 @@ float AttackableCreature::_leash(void) const
 
 bool AttackableCreature::_withinLeash(CreatureObject* target) const
 {
+    if (mFixedInPlace)
+    {
+        // It does not move: the target within reach of where it stands.
+        return glm::distance(getWorldPosition(), target->getWorldPosition()) <= _leash() + getWeaponMaxRange();
+    }
     return glm::distance(getHomePosition(), target->mPosition) <= _leash() + getWeaponMaxRange();
 }
 
@@ -929,6 +935,17 @@ void AttackableCreature::_chase(void)
         return;
     }
     glm::vec3 toTarget = target->mPosition - mPosition;
+    if (mFixedInPlace)
+    {
+        // It stands its ground: face the target (world positions, a cell's
+        // coordinates differ from the world's) and fight from there.
+        toTarget = target->getWorldPosition() - getWorldPosition();
+        if (std::abs(toTarget.x) + std::abs(toTarget.z) > 0.01f)
+        {
+            setDirection(toTarget.x, toTarget.z);
+        }
+        return;
+    }
     toTarget.y = 0;
     float distance = glm::length(toTarget);
     if (distance < 0.01f)
@@ -1617,7 +1634,7 @@ void AttackableCreature::respawn(void)
 
     // Let us get the spawn point. It's 0 - maxSpawnDistance (2D) meters from the lair.
     float maxSpawnDistance = parent->getMaxSpawnDistance();
-    if (maxSpawnDistance != 0.0)
+    if (static_cast<int32>(maxSpawnDistance + maxSpawnDistance) > 0)
     {
         position.x = (position.x - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
         position.z = (position.z - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
@@ -1630,7 +1647,12 @@ void AttackableCreature::respawn(void)
         // Use the supplied direction?
         this->mDirection = getSpawnDirection();
     }
-    if (this->getParentId() == 0)
+    // In a cave or bunker, or at a lair's own height (a catwalk): the lair's
+    // height, and the creature stays where it is (no roaming or chasing:
+    // the server has no walls or floors to keep it inside).
+    LairObject* lair = dynamic_cast<LairObject*>(parent);
+    mFixedInPlace = (this->getParentId() != 0) || (lair && lair->keepsHeight());
+    if (!mFixedInPlace)
     {
         // Heightmap only works outside.
         position.y = this->getHeightAt2DPosition(position.x, position.z, true);
@@ -1761,7 +1783,7 @@ void AttackableCreature::respawn(void)
     if (this->hasInternalAttribute("creature_is_roaming"))
     {
         bool isRoaming = this->getInternalAttribute<bool>("creature_is_roaming");
-        mIsRoaming = isRoaming;
+        mIsRoaming = isRoaming && !mFixedInPlace;
     }
     else
     {

@@ -590,10 +590,22 @@ void LairObject::respawn(void)
             // placed at the mission's destination
             this->mSpawnPositionFixed = true;
         }
-        // We only support lair spawning outside, for now.
+        // Outdoors, or in a cave or bunker's cell (lair_cell; fixed position
+        // only, in the cell's own coordinates).
         this->mSpawnCell = 0;
+        if (this->hasInternalAttribute("lair_cell"))
+        {
+            this->mSpawnCell = this->getInternalAttribute<uint64>("lair_cell");
+            this->mSpawnPositionFixed = true;
+        }
 
         this->setParentId(this->mSpawnCell);
+
+        if (this->mSpawnCell || this->hasInternalAttribute("lair_keep_height"))
+        {
+            this->mSpawnPositionFixed = true;
+            this->mPosition.y = this->mStoredHeight;
+        }
 
         if (this->mSpawnPositionFixed)
         {

@@ -106,6 +106,7 @@ public:
     uint32	mNumberOfLairs;
     float	mSpawnPosX;
     float	mSpawnPosZ;
+    float	mSpawnPosY;
     float	mSpawnDirY;
     float	mSpawnDirW;
     uint32	mFamily;
@@ -191,7 +192,7 @@ void NonPersistentNpcFactory::handleDatabaseJobComplete(void* ref,DatabaseResult
     {
         NpcLairEntityEx lair;
 
-        DataBinding* lairSpawnBinding = mDatabase->createDataBinding(9);
+        DataBinding* lairSpawnBinding = mDatabase->createDataBinding(10);
         lairSpawnBinding->addField(DFT_uint64,offsetof(NpcLairEntityEx,mCreatureSpwanRegion),8,0);
         lairSpawnBinding->addField(DFT_uint64,offsetof(NpcLairEntityEx,mTemplateId),8,1);
         lairSpawnBinding->addField(DFT_uint32,offsetof(NpcLairEntityEx,mCreatureGroup),4,2);
@@ -201,6 +202,7 @@ void NonPersistentNpcFactory::handleDatabaseJobComplete(void* ref,DatabaseResult
         lairSpawnBinding->addField(DFT_float,offsetof(NpcLairEntityEx,mSpawnDirY),4,6);
         lairSpawnBinding->addField(DFT_float,offsetof(NpcLairEntityEx,mSpawnDirW),4,7);
         lairSpawnBinding->addField(DFT_uint32,offsetof(NpcLairEntityEx,mFamily),4,8);
+        lairSpawnBinding->addField(DFT_float,offsetof(NpcLairEntityEx,mSpawnPosY),4,13);
 
         DataBinding* lairSpawnNpcBinding = mDatabase->createDataBinding(4);
         lairSpawnNpcBinding->addField(DFT_bstring,offsetof(NPCObject,mModel),255,9);
@@ -243,6 +245,10 @@ void NonPersistentNpcFactory::handleDatabaseJobComplete(void* ref,DatabaseResult
 
         npc->mDirection.y = lair.mSpawnDirY;
         npc->mDirection.w = lair.mSpawnDirW;
+
+        // The height as stored: for a lair in a cave or bunker (lair_cell) or
+        // at a height of its own (lair_keep_height); see LairObject::respawn.
+        npc->mStoredHeight = lair.mSpawnPosY;
 
         // Let's get the spawn area.
         const Anh_Math::Rectangle spawnArea = gWorldManager->getSpawnArea(lair.mCreatureSpwanRegion);
@@ -664,7 +670,7 @@ void NonPersistentNpcFactory::requestLairObject(ObjectFactoryCallback* ofCallbac
                                "SELECT lairs.creature_spawn_region, lairs.lair_template, lairs.creature_group, lairs.count, lairs.spawn_x, lairs.spawn_z, "
                                "lairs.spawn_dir_Y, lairs.spawn_dir_W, "
                                "lairs.family, lair_templates.lair_object_string, lair_templates.stf_name, lair_templates.stf_file, "
-                               "faction.name "
+                               "faction.name, lairs.spawn_y "
                                "FROM %s.lairs "
                                "INNER JOIN %s.spawns ON (lairs.creature_spawn_region = spawns.id AND %u = spawns.spawn_planet) "
                                "INNER JOIN %s.lair_templates ON (lairs.lair_template = lair_templates.id) "

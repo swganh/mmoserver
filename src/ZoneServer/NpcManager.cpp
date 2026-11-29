@@ -663,7 +663,7 @@ uint8 NpcManager::_executeAttack(CreatureObject* attacker,CreatureObject* defend
     attack.weapon.damageType = "kinetic";
     attack.weapon.minDamage = static_cast<float>(attackerNpc->getMinDamage());
     attack.weapon.maxDamage = static_cast<float>(attackerNpc->getMaxDamage());
-    attack.distance = glm::distance(attacker->mPosition, defender->mPosition);
+    attack.distance = glm::distance(attacker->getWorldPosition(), defender->getWorldPosition());
 
     CombatOutcome outcome = gCombatManager->rules().attack(attack);
     if (!outcome.ok)

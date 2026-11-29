@@ -399,6 +399,7 @@ public:
 
     // If creature should be "roaming" around when idle in the dormant queue.
     bool mIsRoaming;
+    bool mFixedInPlace = false;	// in a cell or at a lair's own height: no roaming or chasing
 
     // If the creature moves forward to the target and stalk him to his "max stalk range".
     bool mIsStalker;

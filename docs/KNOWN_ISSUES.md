@@ -579,6 +579,21 @@ easier to match against protocol documentation.
 
 ## Memory
 
+### 63. Eleven zones ran the VM out of memory — config, not a leak
+
+Seen on the VM (Nov 2026, 7.3 GB RAM, 4 GB swap): with all eleven zones up
+the kernel killed a zone every few hours ("Out of memory: Killed process
+... (ZoneServer)"). Each planet zone held 650-700 MB with no players on.
+The VM's `config/general.cfg` had `heightMapResolution = 1`: every zone
+keeps its planet's height map in memory, 15361 x 15361 heights, about
+450 MB at 1 m against 113 MB at 2 m and 50 MB at 3 m (the default). At 2
+the zones start at 315-370 MB and stay flat when idle; a test zone at 3
+settled at 260 MB. `build_server.sh` keeps existing configs, so an old
+setting stays until changed by hand. The VM now has 16 GB and setting 2.
+
+To rule out: growth while players are on (the memory log below, while
+playing).
+
 ### 10. A tutorial ZoneServer grew to 6.2 GB — fix needs testing
 
 Looting all from a corpse (the tutorial bandit) put the zone in an endless

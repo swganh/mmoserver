@@ -389,7 +389,12 @@ def rooms():
 -- tools/reference/fort_tusken_sql.py --rooms; edit that, not this.
 --
 """ % ROOM_SPREAD)
-    if batch == "086":
+    if batch == "090":
+        out.write("-- The catwalks' pairs (086) stood side by side, one of each in the wall\n"
+                  "-- or railing (a 1.2 m line across the mark's facing on a narrow\n"
+                  "-- walkway): one Tusken at each catwalk mark from here on, and a second\n"
+                  "-- mark on the right catwalk (migration %s).\n--\n" % batch)
+    elif batch == "086":
         out.write("-- Outdoors at a height of their own (lair_keep_height, migration 082): the\n"
                   "-- catwalks (a raider and a sniper each) and the tower (two snipers), at\n"
                   "-- the height marked, standing their ground (migration %s).\n--\n" % batch)
@@ -434,6 +439,11 @@ def rooms():
             attr_id += 1
     out.write("INSERT IGNORE INTO swganh.lair_templates (id, lair_object_string, stf_name, stf_file, stf_detail_name, stf_detail_file)\n  VALUES ")
     out.write(",\n         ".join(templates) + ";\n\n")
+    if batch == "090":
+        # The catwalks' lairs of 086 (marks #17 and #19): one Tusken each.
+        catwalks = [ROOM_LAIR_FIRST + n for n, m in enumerate(all_marks) if m["room"].startswith("catwalk") and m["migration"] == "086"]
+        out.write("UPDATE swganh.lair_attributes la JOIN swganh.attributes a ON a.id = la.attribute_id\n"
+                  "   SET la.value = '1' WHERE a.name = 'lair_wave_size' AND la.lair_id IN (%s);\n\n" % ", ".join(map(str, catwalks)))
     out.write("INSERT IGNORE INTO swganh.lairs\n"
               "  (id, creature_spawn_region, family, faction, lair_template, creature_group, count, spawn_x, spawn_y, spawn_z, spawn_dir_Y, spawn_dir_W)\n  VALUES\n")
     out.write(",\n".join(lairs) + ";\n\n")

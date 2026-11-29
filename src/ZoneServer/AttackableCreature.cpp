@@ -748,8 +748,12 @@ void AttackableCreature::_think(void)
         }
     }
 
-    // A battle: attack the nearest enemy (lair_enemies) in sight.
-    if (!mEnemySocialGroups.empty() && mCombatState != State_CombatReady)
+    bool playersNear = _nearestPlayer(noticeRange(), true) != NULL;
+
+    // A battle: attack the nearest enemy (lair_enemies) in sight, while
+    // players are near to see it (those NPCs ignore count: they watch).
+    // With none, the battlefield rests as other creatures do.
+    if (playersNear && !mEnemySocialGroups.empty() && mCombatState != State_CombatReady)
     {
         if (AttackableCreature* enemy = _nearestEnemy(noticeRange()))
         {
@@ -757,8 +761,6 @@ void AttackableCreature::_think(void)
             return;
         }
     }
-
-    bool playersNear = _nearestPlayer(noticeRange(), true) != NULL;
     if (mCombatState == State_Idle && playersNear)
     {
         mCombatState = State_Alerted;

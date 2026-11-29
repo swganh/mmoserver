@@ -1424,19 +1424,17 @@ void CreatureObject::makePeaceWithDefender(uint64 defenderId)
             return;
         }
     }
-    else
+    else if (!defenderCreature)
     {
-        // An npc (a battle: npcs fighting npcs) or one gone: take each off
-        // the other's list. Returning with it still listed left die()'s
-        // "until the list is empty" loop going for ever, and the zone hung
-        // at the first battle death.
-        if (defenderCreature)
-        {
-            defenderCreature->removeDefenderAndUpdateList(this->getId());
-        }
+        // Gone: just take it off my list. (Returning with an entry still
+        // listed left die()'s "until the list is empty" loop going for ever.)
         this->removeDefenderAndUpdateList(defenderId);
         return;
     }
+    // An npc (a battle: npcs fighting npcs) goes the common way below: each
+    // off the other's list, and peace for whichever has no one left. It used
+    // to return here with the npc still listed, and the zone hung at the
+    // first battle death.
 
     // Remove defender from my list.
     if (defenderCreature)

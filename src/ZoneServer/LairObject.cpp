@@ -44,6 +44,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include <algorithm>
 #include <cassert>
+#include <cstdio>
+#include <cmath>
 #include <sstream>
 #include <string>
 
@@ -434,6 +436,24 @@ void LairObject::spawn(void)
 //	Spawn the initial wave.
 //
 
+glm::vec3 LairObject::slotPosition(int32 slot)
+{
+    // Spots of its own for its slots (lair_slot_positions), where listed.
+    if (slot >= 0 && slot < static_cast<int32>(mSlotPositions.size()))
+    {
+        return mSlotPositions[slot];
+    }
+    if (!keepsHeight() || mWaveSize <= 1)
+    {
+        return mPosition;
+    }
+    // The lair's facing (a rotation about the vertical), and the line across it.
+    float yaw = 2.0f * std::atan2(mDirection.y, mDirection.w);
+    glm::vec3 across(std::cos(yaw), 0.0f, -std::sin(yaw));
+    float offset = (static_cast<float>(slot) - static_cast<float>(mWaveSize - 1) / 2.0f) * 1.2f;
+    return mPosition + across * offset;
+}
+
 uint64 LairObject::pickCreatureTemplate(int32 slot) const
 {
     if (isStaged())
@@ -473,7 +493,7 @@ void LairObject::spawnStageWave(void)
         if (npcNewId != 0)
         {
             ++mStageAlive;
-            gNonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->mPosition, this->mDirection, 0, this->getId());
+            gNonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->slotPosition(i), this->mDirection, 0, this->getId());
         }
     }
     LOG(INFO) << "Lair " << this->getId() << ": wave " << (mStage + 1) << " of " << mStageEnd.size()
@@ -517,7 +537,7 @@ void LairObject::spawnInitialWave(void)
         {
             // Save the id of the creatures in my lair.
             this->mCreatureId[i] = npcNewId;
-            nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->mPosition, this->mDirection, 0, this->getId());
+            nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->slotPosition(i), this->mDirection, 0, this->getId());
         }
     }
 }
@@ -590,10 +610,22 @@ void LairObject::respawn(void)
             // placed at the mission's destination
             this->mSpawnPositionFixed = true;
         }
-        // We only support lair spawning outside, for now.
+        // Outdoors, or in a cave or bunker's cell (lair_cell; fixed position
+        // only, in the cell's own coordinates).
         this->mSpawnCell = 0;
+        if (this->hasInternalAttribute("lair_cell"))
+        {
+            this->mSpawnCell = this->getInternalAttribute<uint64>("lair_cell");
+            this->mSpawnPositionFixed = true;
+        }
 
         this->setParentId(this->mSpawnCell);
+
+        if (this->mSpawnCell || this->hasInternalAttribute("lair_keep_height"))
+        {
+            this->mSpawnPositionFixed = true;
+            this->mPosition.y = this->mStoredHeight;
+        }
 
         if (this->mSpawnPositionFixed)
         {
@@ -712,6 +744,23 @@ void LairObject::respawn(void)
             }
             mStage = 0;
             mNextWaveAt = 0;
+        }
+
+        // Spots of its own for its wave slots: "x,y,z;x,y,z;..." in the same
+        // coordinates as the lair (its cell's in a cell).
+        mSlotPositions.clear();
+        if (this->hasInternalAttribute("lair_slot_positions"))
+        {
+            std::stringstream spots(this->getInternalAttribute<std::string>("lair_slot_positions"));
+            std::string spot;
+            while (std::getline(spots, spot, ';'))
+            {
+                glm::vec3 p;
+                if (std::sscanf(spot.c_str(), "%f,%f,%f", &p.x, &p.y, &p.z) == 3)
+                {
+                    mSlotPositions.push_back(p);
+                }
+            }
         }
 
         // We do not spawn any babys yet.
@@ -921,7 +970,7 @@ void LairObject::reportedDead(uint64 deadCreatureId)
                 // Save the id of the creatures in my lair.
                 this->mCreatureId[i] = npcNewId;
                 // nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getId());
-                nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->mPosition, this->mDirection, 0, this->getId());
+                nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->slotPosition(i), this->mDirection, 0, this->getId());
             }
         }
     }

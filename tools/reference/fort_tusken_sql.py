@@ -336,10 +336,131 @@ SET FOREIGN_KEY_CHECKS = 0;
     out.write("SET FOREIGN_KEY_CHECKS = 1;\n")
 
 
+# Inside the fort (its building 1189173, cells 1189174-1189196 = r1-r23):
+# spots marked in game with the CSR frog's Mark Spawn Spot (November 2026),
+# tools/reference/fort_tusken_rooms.csv: the cell, its own coordinates and
+# facing, the tier (1 the lowest rooms, 3 the highest) and how many stand
+# there. Reconstructed, and data to tune: who stands where, and how many.
+ROOM_TIERS = {
+    1: [("wiki", "tusken_commoner"), ("book", "tusken_raider"), ("book", "tusken_sniper")],
+    2: [("wiki", "tusken_captain"), ("wiki", "tusken_chief"), ("book", "tusken_warlord")],
+    3: [("wiki", "tusken_elite_guard")],
+    # Outdoors at a height of their own (cell 0: lair_keep_height).
+    4: [("book", "tusken_raider"), ("book", "tusken_sniper")],   # the catwalks
+    5: [("book", "tusken_sniper")],                              # the tower
+}
+ROOM_LAIR_FIRST = 6201
+ROOM_GROUP_FIRST = 6201      # one group per tier
+ROOM_GROUP_ROW = 1301
+ROOM_ATTR_FIRST = 82001
+# 083 and 084 spread each creature by up to 1 m; 085 set it to 0, as later
+# batches have it: a lair in a cell stands its creatures side by side.
+ROOM_SPREAD = 1
+
+
+def rooms():
+    """Tuskens inside the fort's rooms, one migration per batch of marks
+    (the CSV's migration column):
+
+    python3 tools/reference/fort_tusken_sql.py --rooms 083 > mmoserverdb/migrations/083_fort_tusken_rooms.sql
+    python3 tools/reference/fort_tusken_sql.py --rooms 084 > mmoserverdb/migrations/084_fort_tusken_more_rooms.sql
+    """
+    batch = sys.argv[sys.argv.index("--rooms") + 1]
+    wiki_ids = {}
+    with open(os.path.join(REF, "swganh_wiki", "tuskens.csv"), newline="") as f:
+        for n, r in enumerate(csv.DictReader(f)):
+            wiki_ids[r["key"]] = NPC_FIRST + n
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "fort_tusken_rooms.csv"), newline="") as f:
+        all_marks = list(csv.DictReader(f))
+    # Lair and attribute ids follow each mark's place in the whole list, so a
+    # batch keeps them whatever is added after it.
+    marks = [(n, m) for n, m in enumerate(all_marks) if m["migration"] == batch]
+    out = sys.stdout
+    out.write("""\
+-- Tuskens inside Fort Tusken's rooms (docs/SPAWNS.md, caves and dungeons).
+-- Each spot was marked in game with the CSR frog's Mark Spawn Spot
+-- (November 2026; tools/reference/fort_tusken_rooms.csv): a lair in that
+-- cell (lair_cell), at the spot in the cell's own coordinates and height,
+-- whose Tuskens stand within %d m of it and hold their ground. The lowest
+-- rooms have commoners, raiders and snipers; the middle ones captains,
+-- chiefs and warlords; the highest elite guards. Reconstructed, and data to
+-- tune: who stands where, and how many. Written by
+-- tools/reference/fort_tusken_sql.py --rooms; edit that, not this.
+--
+""" % ROOM_SPREAD)
+    if batch == "090":
+        out.write("-- The catwalks' pairs (086) stood side by side, one of each in the wall\n"
+                  "-- or railing (a 1.2 m line across the mark's facing on a narrow\n"
+                  "-- walkway): one Tusken at each catwalk mark from here on, and a second\n"
+                  "-- mark on the right catwalk (migration %s).\n--\n" % batch)
+    elif batch == "086":
+        out.write("-- Outdoors at a height of their own (lair_keep_height, migration 082): the\n"
+                  "-- catwalks (a raider and a sniper each) and the tower (two snipers), at\n"
+                  "-- the height marked, standing their ground (migration %s).\n--\n" % batch)
+    elif batch != "083":
+        out.write("-- More spots (migration %s), to the groups of 083.\n--\n" % batch)
+    for _, m in marks:
+        out.write("--   %-4s cell %s  %6s %5s %6s  tier %s, %s\n" % (m["room"], m["cell"], m["x"], m["y"], m["z"], m["tier"], m["size"]))
+    out.write("--\n\nSET FOREIGN_KEY_CHECKS = 0;\n\n")
+
+    def creature(source, key):
+        if source == "wiki":
+            return str(wiki_ids[key])
+        return ("(SELECT MIN(id) FROM swganh.non_persistent_npcs WHERE family = 8"
+                " AND id >= 3001 AND id < %d AND stf_variable_id = %s)" % (NPC_FIRST, sql_str(key)))
+
+    # Group rows numbered over all the tiers, so a tier keeps its rows; a batch
+    # writes the tiers it uses (083 and 084 wrote the first three).
+    used = {1, 2, 3} if batch in ("083", "084") else {int(m["tier"]) for _, m in marks}
+    groups, row = [], ROOM_GROUP_ROW
+    for tier, members in sorted(ROOM_TIERS.items()):
+        for source, key in members:
+            if tier in used:
+                groups.append("SELECT %d, %d, %s" % (row, ROOM_GROUP_FIRST + tier - 1, creature(source, key)))
+            row += 1
+    out.write("INSERT IGNORE INTO swganh.creature_groups (id, creature_group_id, creature_id)\n  ")
+    out.write("\n  UNION ALL ".join(groups) + ";\n\n")
+    templates, lairs, attrs = [], [], []
+    for n, m in marks:
+        lair_id = ROOM_LAIR_FIRST + n
+        attr_id = ROOM_ATTR_FIRST + 12 * n
+        group = ROOM_GROUP_FIRST + int(m["tier"]) - 1
+        templates.append("(%d, %s, 'global_outlaw_neutral_none', 'lair_n', '', '')" % (lair_id, sql_str(LAIR_OBJECT)))
+        lairs.append("  (%d, %d, 9, 1, %d, %d, 1, %s, %s, %s, %s, %s)" % (
+            lair_id, SPAWN, lair_id, group, m["x"], m["y"], m["z"], m["oY"], m["oW"]))
+        where = ("lair_cell", m["cell"]) if m["cell"] != "0" else ("lair_keep_height", 1)
+        for a, v in (where, ("lair_fix_position", 1), ("lair_invisible", 1),
+                     ("lair_wave_size", int(m["size"])), ("lair_passive_waves", 3),
+                     ("lair_respawn_delay", CYCLE_MS), ("lair_creatures_max_spawn_distance", ROOM_SPREAD if batch in ("083", "084") else 0),
+                     ("lair_creatures_respawn_delay", 60000),
+                     ("creature_xp", 0), ("creature_health", 1000), ("creature_strength", 1000), ("creature_constitution", 1000)):
+            attrs.append((attr_id, lair_id, a, v))
+            attr_id += 1
+    out.write("INSERT IGNORE INTO swganh.lair_templates (id, lair_object_string, stf_name, stf_file, stf_detail_name, stf_detail_file)\n  VALUES ")
+    out.write(",\n         ".join(templates) + ";\n\n")
+    if batch == "090":
+        # The catwalks' lairs of 086 (marks #17 and #19): one Tusken each.
+        catwalks = [ROOM_LAIR_FIRST + n for n, m in enumerate(all_marks) if m["room"].startswith("catwalk") and m["migration"] == "086"]
+        out.write("UPDATE swganh.lair_attributes la JOIN swganh.attributes a ON a.id = la.attribute_id\n"
+                  "   SET la.value = '1' WHERE a.name = 'lair_wave_size' AND la.lair_id IN (%s);\n\n" % ", ".join(map(str, catwalks)))
+    out.write("INSERT IGNORE INTO swganh.lairs\n"
+              "  (id, creature_spawn_region, family, faction, lair_template, creature_group, count, spawn_x, spawn_y, spawn_z, spawn_dir_Y, spawn_dir_W)\n  VALUES\n")
+    out.write(",\n".join(lairs) + ";\n\n")
+    out.write("INSERT IGNORE INTO swganh.lair_attributes (id, lair_id, attribute_id, value, `order`)\n"
+              "  SELECT v.id, v.lair_id, a.id, v.value, 0 FROM (\n")
+    out.write("\n    UNION ALL ".join("    SELECT %d AS id, %d AS lair_id, %s AS name, %s AS value" % (i, l, sql_str(a), sql_str(v)) if n == 0 else
+                                     "SELECT %d, %d, %s, %s" % (i, l, sql_str(a), sql_str(v)) for n, (i, l, a, v) in enumerate(attrs)))
+    out.write("\n  ) v JOIN swganh.attributes a ON a.name = v.name;\n\n")
+    out.write("SET FOREIGN_KEY_CHECKS = 1;\n")
+
+
 if __name__ == "__main__":
     if "--waves" in sys.argv[1:]:
         waves()
     elif "--spots" in sys.argv[1:]:
         spots()
+    elif "--rooms" in sys.argv[1:]:
+        rooms()
     else:
         main()

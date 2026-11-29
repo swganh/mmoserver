@@ -83,7 +83,7 @@ enum ItemType
     ItemType_SpaceStationPublic			= 31,
     ItemType_SpaceStation				= 32,
 
-    ItemType_BlueFrog                   = 2789,
+    ItemType_BlueFrog                   = 2809,	// the portable frog (migration 080)
     ItemType_ManSchematic				= 1312,
 
     //====================================================

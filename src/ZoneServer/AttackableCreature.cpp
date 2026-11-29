@@ -773,11 +773,12 @@ PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnore
     {
         PlayerObject* player = dynamic_cast<PlayerObject*>(*it);
         if (!player || !player->isConnected() || player->isDead() || player->isIncapacitated()
-                || (player->isIgnoredByNpcs() && !includeIgnored))
+                || (player->isIgnoredByNpcs() && !includeIgnored) || !_sameBuilding(player))
         {
             continue;
         }
-        float distance = glm::distance(mPosition, player->mPosition);
+        // World positions: a creature or player may be in a cell.
+        float distance = glm::distance(getWorldPosition(), player->getWorldPosition());
         if (distance <= nearestDistance)
         {
             nearest = player;
@@ -808,6 +809,16 @@ float AttackableCreature::_leash(void) const
 
 bool AttackableCreature::_withinLeash(CreatureObject* target) const
 {
+    if (mFixedInPlace)
+    {
+        // It does not move: the target within reach of where it stands, and
+        // in the same building if it is in one.
+        if (!_sameBuilding(target))
+        {
+            return false;
+        }
+        return glm::distance(getWorldPosition(), target->getWorldPosition()) <= _leash() + getWeaponMaxRange();
+    }
     return glm::distance(getHomePosition(), target->mPosition) <= _leash() + getWeaponMaxRange();
 }
 
@@ -921,6 +932,34 @@ void AttackableCreature::_walkTo(const glm::vec3& destination, float speed, uint
     enableHoming();
 }
 
+// A creature in a cave or bunker sees only who is in the same building:
+// the server has no walls, and distance alone let it shoot through rock at
+// players outside. Outdoors, everyone counts.
+bool AttackableCreature::_sameBuilding(const Object* other) const
+{
+    if (getParentId() == 0)
+    {
+        return true;
+    }
+    return other->getParentId() != 0 && other->getRootParent() == getRootParent();
+}
+
+// A world position in this creature's cell's coordinates: the inverse of
+// Object::getWorldPosition (the building's angle A; a cell offset at angle
+// phi = atan2(x, z) lies in the world at angle pi - A + phi).
+glm::vec3 AttackableCreature::_worldToCell(const glm::vec3& world) const
+{
+    const Object* root = getRootParent();
+    if (root == this)
+    {
+        return world;
+    }
+    glm::vec3 d = world - root->mPosition;
+    float length = std::sqrt(d.x * d.x + d.z * d.z);
+    float phi = std::atan2(d.x, d.z) + glm::angle(root->mDirection) - 3.14159265f;
+    return glm::vec3(std::sin(phi) * length, d.y, std::cos(phi) * length);
+}
+
 void AttackableCreature::_chase(void)
 {
     CreatureObject* target = dynamic_cast<CreatureObject*>(getTarget());
@@ -929,6 +968,39 @@ void AttackableCreature::_chase(void)
         return;
     }
     glm::vec3 toTarget = target->mPosition - mPosition;
+    if (mFixedInPlace)
+    {
+        // It stands its ground: it turns to face the target and fights from
+        // there. Its facing is in its own cell's coordinates: a target in the
+        // same cell is there already; one elsewhere is brought into them.
+        if (getParentId() != 0 && target->getParentId() != getParentId())
+        {
+            toTarget = _worldToCell(target->getWorldPosition()) - mPosition;
+        }
+        if (std::abs(toTarget.x) + std::abs(toTarget.z) < 0.01f)
+        {
+            return;
+        }
+        glm::quat before = mDirection;
+        setDirection(toTarget.x, toTarget.z);
+        // Tell the players around when it has turned (a moving creature's
+        // position updates carry its facing; this one does not move).
+        if (std::abs(before.y - mDirection.y) + std::abs(before.w - mDirection.w) > 0.05f
+                && !getRegisteredWatchers()->empty())
+        {
+            if (getParentId())
+            {
+                gMessageLib->sendDataTransformWithParent053(this);
+                gMessageLib->sendUpdateTransformMessageWithParent(this);
+            }
+            else
+            {
+                gMessageLib->sendDataTransform053(this);
+                gMessageLib->sendUpdateTransformMessage(this);
+            }
+        }
+        return;
+    }
     toTarget.y = 0;
     float distance = glm::length(toTarget);
     if (distance < 0.01f)
@@ -1617,7 +1689,7 @@ void AttackableCreature::respawn(void)
 
     // Let us get the spawn point. It's 0 - maxSpawnDistance (2D) meters from the lair.
     float maxSpawnDistance = parent->getMaxSpawnDistance();
-    if (maxSpawnDistance != 0.0)
+    if (static_cast<int32>(maxSpawnDistance + maxSpawnDistance) > 0)
     {
         position.x = (position.x - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
         position.z = (position.z - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
@@ -1630,7 +1702,12 @@ void AttackableCreature::respawn(void)
         // Use the supplied direction?
         this->mDirection = getSpawnDirection();
     }
-    if (this->getParentId() == 0)
+    // In a cave or bunker, or at a lair's own height (a catwalk): the lair's
+    // height, and the creature stays where it is (no roaming or chasing:
+    // the server has no walls or floors to keep it inside).
+    LairObject* lair = dynamic_cast<LairObject*>(parent);
+    mFixedInPlace = (this->getParentId() != 0) || (lair && lair->keepsHeight());
+    if (!mFixedInPlace)
     {
         // Heightmap only works outside.
         position.y = this->getHeightAt2DPosition(position.x, position.z, true);
@@ -1761,7 +1838,7 @@ void AttackableCreature::respawn(void)
     if (this->hasInternalAttribute("creature_is_roaming"))
     {
         bool isRoaming = this->getInternalAttribute<bool>("creature_is_roaming");
-        mIsRoaming = isRoaming;
+        mIsRoaming = isRoaming && !mFixedInPlace;
     }
     else
     {

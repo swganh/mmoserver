@@ -398,6 +398,43 @@ creatures; ours are all named. To revisit.
 Parked (ROADMAP): levels that change with how much an area is hunted; spawn
 areas set up by a community from the portal.
 
+## Caves, bunkers and fixed heights
+
+Caves and bunkers are buildings with cells in the base data (Fort Tusken,
+building 1189173, has 23; the Tusken bunker, 4235596, 10; some 30 caves
+and bunkers on the planets). A lair can stand in one:
+
+- `lair_cell`: the cell; the lair's `spawn_x/y/z` are the cell's own
+  coordinates and height (`lairs.spawn_y` is read for it).
+- `lair_keep_height`: outdoors at the stored height, not the terrain's (a
+  catwalk, a tower).
+- `lair_slot_positions`: `x,y,z;x,y,z;...`, a spot for each wave slot
+  (the Tusken bunker's King and his five guards).
+
+Its creatures spawn at that height, side by side 1.2 m apart across the
+lair's facing (or at their slot's spot), and stand their ground: they turn
+to face who they fight and shoot from there, but do not roam or chase (the
+server has no walls or floors). A creature in a cell notices, and keeps
+fighting, only players in the same building.
+
+The spots come from the game: the CSR frog's **Mark Spawn Spot** records
+the building, cell and the cell's own coordinates (or the world's
+outdoors), height and facing in `csr_spawn_marks` (migration 081); the
+client's debug overlay shows the same (cell name, `[cell id]`, "Player
+Cell" x, height, z). A generator writes the migration from a CSV of marks:
+
+| Place | Marks | Generator | Migrations |
+|---|---|---|---|
+| Fort Tusken rooms r1-r12, catwalks, tower | `tools/reference/fort_tusken_rooms.csv` | `fort_tusken_sql.py --rooms <batch>` | 083, 084, 086, 090 (085 side by side) |
+| Tusken bunker, its King's room, outside | `tools/reference/tusken_bunker_rooms.csv` | `tusken_bunker_sql.py`, `--outside` | 087, 088, 089 |
+
+Confirmed on the VM (Nov 2026): the fort's rooms, catwalks and tower and
+the bunker's rooms and King's room spawn where marked. Left as they are
+until creatures can move inside: some room spawns overlap a building's
+props, and the fort's r13-r23 have none. Next: pathfinding in caves and
+bunkers (walkable paths from the client's building data), so creatures
+can follow players between rooms.
+
 ## Plan
 
 1. **Tatooine first** (the planet the housing tests need populated):

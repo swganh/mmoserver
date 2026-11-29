@@ -88,6 +88,7 @@ void CharacterBuilderTerminal::InitMenus()
     mMainCsrMenu.push_back("Teleport X,Y");
     mMainCsrMenu.push_back("Warp to Planet");
     mMainCsrMenu.push_back("NPC Aggression On/Off");
+    mMainCsrMenu.push_back("Mark Spawn Spot");
 
     // Step 2 test pass (docs/TEST_PLAN.md): experimenting needs a crafting
     // tool with its station within 25 m (the generic tool has no station),
@@ -866,6 +867,9 @@ void CharacterBuilderTerminal::_handleMainCsrMenu(PlayerObject* playerObject, ui
         break;
     case 12: // NPC Aggression On/Off
         _toggleNpcsIgnore(playerObject);
+        break;
+    case 13: // Mark Spawn Spot
+        _markSpawnSpot(playerObject);
         break;
 
     default:
@@ -3129,4 +3133,59 @@ void CharacterBuilderTerminal::_toggleNpcsIgnore(PlayerObject* player)
     gMessageLib->SendSystemMessage(ignored
         ? L"NPC aggression off: creatures and NPCs will not attack you first or join a fight against you."
         : L"NPC aggression on: creatures and NPCs will attack you as normal.", player);
+}
+
+//=============================================================================
+// CSR: mark where the CSR stands, for spawns written later (caves and
+// dungeons: the cell and its own coordinates, which the radar does not show).
+
+void CharacterBuilderTerminal::_markSpawnSpot(PlayerObject* player)
+{
+    if (!player->getCsrTag())
+    {
+        return;
+    }
+    uint64 cellId = player->getParentId();
+    uint64 buildingId = 0;
+    if (cellId)
+    {
+        if (Object* cell = gWorldManager->getObjectById(cellId))
+        {
+            buildingId = cell->getParentId();
+        }
+    }
+    const glm::vec3& p = player->mPosition;
+    const glm::quat& d = player->mDirection;
+    Database* db = gWorldManager->getDatabase();
+    uint64 markId = 0;
+    if (DatabaseResult* result = db->executeSynchSql(
+            "INSERT INTO %s.csr_spawn_marks (character_id, planet_id, building_id, cell_id, x, y, z, oY, oW)"
+            " VALUES (%" PRIu64 ", %u, %" PRIu64 ", %" PRIu64 ", %.2f, %.2f, %.2f, %.4f, %.4f)",
+            db->galaxy(), player->getId(), gWorldManager->getZoneId(), buildingId, cellId, p.x, p.y, p.z, d.y, d.w))
+    {
+        db->destroyResult(result);
+    }
+    // The pool may run the next query on another connection: not LAST_INSERT_ID().
+    if (DatabaseResult* result = db->executeSynchSql("SELECT MAX(id) FROM %s.csr_spawn_marks WHERE character_id = %" PRIu64,
+                                                     db->galaxy(), player->getId()))
+    {
+        if (result->getResultSet() && result->getResultSet()->next())
+        {
+            markId = result->getResultSet()->getUInt64(1);
+        }
+        db->destroyResult(result);
+    }
+
+    char text[256];
+    if (cellId)
+    {
+        snprintf(text, sizeof(text), "Marked #%" PRIu64 ": building %" PRIu64 ", cell %" PRIu64 ", at %.1f, %.1f, %.1f (cell coordinates)",
+                 markId, buildingId, cellId, p.x, p.y, p.z);
+    }
+    else
+    {
+        snprintf(text, sizeof(text), "Marked #%" PRIu64 ": outdoors at %.1f, %.1f, %.1f (x, height, z)", markId, p.x, p.y, p.z);
+    }
+    std::string s(text);
+    gMessageLib->SendSystemMessage(std::wstring(s.begin(), s.end()), player);
 }

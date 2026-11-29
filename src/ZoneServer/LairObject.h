@@ -106,6 +106,12 @@ public:
     float	mStoredHeight = 0.0f;
     bool	keepsHeight(void) { return getParentId() != 0 || hasInternalAttribute("lair_keep_height"); }
 
+    // Where the creature of wave slot i appears: a lair that keeps its height
+    // (in a cave or bunker, on a catwalk) stands its creatures side by side,
+    // 1.2 m apart across the way the lair faces; others at the lair, spread
+    // by the creature at random (lair_creatures_max_spawn_distance).
+    glm::vec3	slotPosition(int32 slot);
+
     void	creatureDied(uint64 creatureId) { if (!mStageEnd.empty()) { reportedDead(creatureId); } }
     bool	requestAssistance(uint64 targetId, uint64 sourceId) const;
     void	requestLairAssistance(void) const;

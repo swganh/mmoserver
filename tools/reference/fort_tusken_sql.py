@@ -350,6 +350,8 @@ ROOM_LAIR_FIRST = 6201
 ROOM_GROUP_FIRST = 6201      # one group per tier
 ROOM_GROUP_ROW = 1301
 ROOM_ATTR_FIRST = 82001
+# 083 and 084 spread each creature by up to 1 m; 085 set it to 0, as later
+# batches have it: a lair in a cell stands its creatures side by side.
 ROOM_SPREAD = 1
 
 
@@ -413,7 +415,7 @@ def rooms():
             lair_id, SPAWN, lair_id, group, m["x"], m["y"], m["z"], m["oY"], m["oW"]))
         for a, v in (("lair_cell", m["cell"]), ("lair_fix_position", 1), ("lair_invisible", 1),
                      ("lair_wave_size", int(m["size"])), ("lair_passive_waves", 3),
-                     ("lair_respawn_delay", CYCLE_MS), ("lair_creatures_max_spawn_distance", ROOM_SPREAD),
+                     ("lair_respawn_delay", CYCLE_MS), ("lair_creatures_max_spawn_distance", ROOM_SPREAD if batch in ("083", "084") else 0),
                      ("lair_creatures_respawn_delay", 60000),
                      ("creature_xp", 0), ("creature_health", 1000), ("creature_strength", 1000), ("creature_constitution", 1000)):
             attrs.append((attr_id, lair_id, a, v))

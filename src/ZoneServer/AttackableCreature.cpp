@@ -812,7 +812,11 @@ AttackableCreature* AttackableCreature::_nearestEnemy(float range)
         AttackableCreature* other = dynamic_cast<AttackableCreature*>(object);
         if (!other || other == this || !other->isSpawned() || other->isDead() || other->isIncapacitated()
                 || !_sameBuilding(other)
-                || std::find(mEnemySocialGroups.begin(), mEnemySocialGroups.end(), other->getSocialGroup()) == mEnemySocialGroups.end())
+                || std::find(mEnemySocialGroups.begin(), mEnemySocialGroups.end(), other->getSocialGroup()) == mEnemySocialGroups.end()
+                // Only one it would keep fighting: an enemy past its leash was
+                // picked, dropped at once and picked again every tick, each
+                // time telling the players around (a flood that dropped one).
+                || !_withinLeash(other))
         {
             continue;
         }

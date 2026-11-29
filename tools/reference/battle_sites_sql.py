@@ -21,9 +21,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from creatures_sql import REF, sql_str, stat_rows, stats_ed  # noqa: E402
+from creatures_sql import REF, sql_str, stat_rows, stats_2004, stats_ed  # noqa: E402
 from planet_lairs_sql import PLANETS  # noqa: E402
-from npc_camps_sql import reach  # noqa: E402
+from npc_camps_sql import WEAPON_SETS, reach  # noqa: E402
 
 # planet, region, half-size of the battlefield (m), then for each side
 # (west, east): its social group, and (lairs, [name keys]) mixes.
@@ -49,10 +49,20 @@ BATTLES = [
         ("flail", [(3, ["flail_cutthroat", "flail_killer", "flail_slayer", "flail_butcher"]),
                    (2, ["flail_boss", "flail_executioner"])]),
     ]),
+    # Migration 093: poachers against Rori's wildlife. The Total Experience
+    # (post-CU: who, not numbers) calls the poachers hunters; the 2004 guide's
+    # hunter (p. 196, made here: NEW_NPCS) is the pre-CU one. The creatures
+    # are reconstructed: Rori's own near the hunter's level, one kind a lair.
+    # A side of several social groups lists them separated by commas.
+    ("rori", "Poacher vs. Creature Battle", 200, [
+        ("Mercenary", [(4, ["hunter"])]),
+        ("Jax,Squall,Vir Vur,kai tok", [(1, ["bearded_jax"]), (1, ["squall_male"]), (1, ["vir_vur"]),
+                                         (1, ["female_kai_tok"])]),
+    ]),
 ]
 # Each battle's migration (the generator's batch).
 BATCH = {"TuskenVsJawaBattle": "091", "Night Sister vs Mountain Clan battlefield": "091",
-         "Corsec vs. Flail Battle": "092"}
+         "Corsec vs. Flail Battle": "092", "Poacher vs. Creature Battle": "093"}
 
 # NPCs made for a battle, from An Empire Divided's table (prima_ed/npcs.csv):
 # (batch, guide name, name key, client model). Weapon by level as the ED camps
@@ -63,6 +73,10 @@ NEW_NPCS = [("092", "CorSec %s" % rank, "corsec_%s" % key, CORSEC_MODEL) for ran
     ("Sergeant", "sergeant"), ("Master Sergeant", "master_sergeant"), ("Inspector Sergeant", "inspector_sergeant"),
     ("Lieutenant", "lieutenant"), ("Captain", "captain"), ("Major", "major"), ("Chief", "chief"),
     ("Comissioner", "comissioner"))]
+# The 2004 guide's hunter (prima_2004/creatures.csv, p. 196): its weapon set
+# "Rebel weapons (light)" is a DL-44, as the 2004 camps have it.
+NEW_NPCS += [("093", "hunter", "hunter", "dressed_mercenary_weak_hum_m")]
+NPC_GUIDE = {"hunter": "2004"}
 NEW_NPC_FIRST = 12101
 
 LAIR_OBJECT = "object/tangible/lair/base/shared_objective_banner_generic_1.iff"  # never shown: invisible
@@ -78,17 +92,28 @@ def _new_npcs(batch):
     attributes, and their ids by name key."""
     with open(os.path.join(REF, "prima_ed", "npcs.csv"), newline="") as f:
         table = {r["name"]: r for r in csv.DictReader(f)}
+    with open(os.path.join(REF, "prima_2004", "creatures.csv"), newline="") as f:
+        table2004 = {r["name"]: r for r in csv.DictReader(f) if r["section"] == "NPCs"}
     ids, npcs, stats = {}, [], []
     for n, (b, name, key, model) in enumerate(NEW_NPCS):
         npc_id = NEW_NPC_FIRST + n
         ids[key] = npc_id
         if b != batch:
             continue
-        t = table[name]
-        level = int(t["level"])
-        ham, values = stats_ed(t)
-        weapon = ("object/weapon/ranged/pistol/shared_pistol_dl44.iff" if level < 15 else
-                  "object/weapon/ranged/carbine/shared_carbine_e11.iff")
+        if NPC_GUIDE.get(key) == "2004":
+            t = table2004[name]
+            level = int(t["level"])
+            ham, values = stats_2004(t)
+            for k in ("res_meat", "creature_meat_qty", "res_hide", "creature_hide_qty",
+                      "res_bone", "creature_bone_qty", "creature_milk"):
+                values.pop(k, None)
+            weapon = WEAPON_SETS[t["weapons"]]
+        else:
+            t = table[name]
+            level = int(t["level"])
+            ham, values = stats_ed(t)
+            weapon = ("object/weapon/ranged/pistol/shared_pistol_dl44.iff" if level < 15 else
+                      "object/weapon/ranged/carbine/shared_carbine_e11.iff")
         values.update({"tamable": 0, "creature_weapon": weapon, "creature_humanoid": 1,
                        "creature_damage_max_range": reach(weapon),
                        "creature_is_roaming": 1, "creature_roaming_delay": 30000,

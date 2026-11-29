@@ -55,6 +55,7 @@ BATTLES = [
     # hunter (p. 196, made here: NEW_NPCS) is the pre-CU one. The creatures
     # are reconstructed: Rori's own near the hunter's level, one kind a lair.
     # A side of several social groups lists them separated by commas.
+    # 200 m as written in 093; migration 095 drew its field in to 75 m.
     ("rori", "Poacher vs. Creature Battle", 200, [
         ("Mercenary", [(4, ["hunter"])]),
         ("Jax,Squall,Vir Vur,kai tok", [(1, ["bearded_jax"]), (1, ["squall_male"]), (1, ["vir_vur"]),

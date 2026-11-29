@@ -697,6 +697,15 @@ void AttackableCreature::_think(void)
         if (target && !target->isDead() && !target->isIncapacitated()
                 && checkDefenderList(target->getId()) && _withinLeash(target))
         {
+            // Out of reach with nowhere further to go (a rancor at its leash,
+            // shot at from 60 m): turn on the nearest enemy it can reach.
+            if (!_inReach(target) && glm::distance(mPosition, getHomePosition()) >= _leash() - 2.0f)
+            {
+                if (CreatureObject* closer = _nearestReachable())
+                {
+                    setTarget(closer->getId());
+                }
+            }
             return;
         }
         // A killer deathblows the player it incapacitated; others leave
@@ -984,6 +993,42 @@ bool AttackableCreature::_sameBuilding(const Object* other) const
         return true;
     }
     return other->getParentId() != 0 && other->getRootParent() == getRootParent();
+}
+
+bool AttackableCreature::_inReach(CreatureObject* other) const
+{
+    return glm::distance(getWorldPosition(), other->getWorldPosition()) <= getWeaponMaxRange();
+}
+
+// The nearest creature or player it can reach now: one already fighting it
+// (its defenders), or in a battle an enemy close by.
+CreatureObject* AttackableCreature::_nearestReachable(void)
+{
+    CreatureObject* nearest = NULL;
+    float nearestDistance = getWeaponMaxRange();
+    for (uint64 id : *getDefenders())
+    {
+        CreatureObject* other = dynamic_cast<CreatureObject*>(gWorldManager->getObjectById(id));
+        if (!other || other->isDead() || other->isIncapacitated())
+        {
+            continue;
+        }
+        float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
+        if (distance <= nearestDistance)
+        {
+            nearest = other;
+            nearestDistance = distance;
+        }
+    }
+    if (!nearest && !mEnemySocialGroups.empty())
+    {
+        if (AttackableCreature* enemy = _nearestEnemy(getWeaponMaxRange()))
+        {
+            NpcManager::Instance()->engage(this, enemy->getId());
+            nearest = enemy;
+        }
+    }
+    return nearest;
 }
 
 // A world position in this creature's cell's coordinates: the inverse of

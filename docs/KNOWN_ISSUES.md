@@ -1806,6 +1806,14 @@ The client has the sounds (Publish 14, `sound/`): for each krayt
 creature's appearance and the action it is told about, so the server's
 message is the likely gap, not the data.
 
+The combat text is not the gap: the Publish 14 client's `cbt_spam` has
+the keys the server sends for a creature's attack (`creature_hit`,
+`creature_miss`, `creature_evade`, `creature_block`, `creature_counter`),
+and since onlookers get their own copy of the spam (Nov 2026) a creature's
+hits show in the log. What is left is the attack itself: one generic
+`creature_attack_light` for every creature, which plays an animation but
+not the creature's own attack sound.
+
 ### 24. A cloned player stays a corpse — fixed
 
 Killed by womp rats near Bestine (three incaps inside the reset time, the

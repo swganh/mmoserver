@@ -579,7 +579,7 @@ easier to match against protocol documentation.
 
 ## Memory
 
-### 63. Eleven zones ran the VM out of memory — config, not a leak
+### 63. Eleven zones ran the VM out of memory — fixed (config, not a leak)
 
 Seen on the VM (Nov 2026, 7.3 GB RAM, 4 GB swap): with all eleven zones up
 the kernel killed a zone every few hours ("Out of memory: Killed process
@@ -591,8 +591,8 @@ the zones start at 315-370 MB and stay flat when idle; a test zone at 3
 settled at 260 MB. `build_server.sh` keeps existing configs, so an old
 setting stays until changed by hand. The VM now has 16 GB and setting 2.
 
-To rule out: growth while players are on (the memory log below, while
-playing).
+Confirmed on the VM (Nov 2026): logged in and warped between planets, the
+zones stayed flat (within 1 MB over the hour).
 
 ### 10. A tutorial ZoneServer grew to 6.2 GB — fix needs testing
 

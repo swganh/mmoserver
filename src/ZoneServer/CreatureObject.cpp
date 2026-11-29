@@ -1006,7 +1006,13 @@ void CreatureObject::die(uint64 killerId)
         while(defenderIt != mDefenders.end())
         {
             // This may be optimized, but rigth now THIS code does the job.
+            size_t before = mDefenders.size();
             this->makePeaceWithDefender(*defenderIt);
+            if (mDefenders.size() == before)
+            {
+                // It stayed on the list: take it off here, or this loops for ever.
+                mDefenders.erase(mDefenders.begin());
+            }
             defenderIt = mDefenders.begin();
         }
 
@@ -1420,6 +1426,15 @@ void CreatureObject::makePeaceWithDefender(uint64 defenderId)
     }
     else
     {
+        // An npc (a battle: npcs fighting npcs) or one gone: take each off
+        // the other's list. Returning with it still listed left die()'s
+        // "until the list is empty" loop going for ever, and the zone hung
+        // at the first battle death.
+        if (defenderCreature)
+        {
+            defenderCreature->removeDefenderAndUpdateList(this->getId());
+        }
+        this->removeDefenderAndUpdateList(defenderId);
         return;
     }
 

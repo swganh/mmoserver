@@ -42,6 +42,7 @@ BATTLES = [
     ]),
     # Migration 092: the lawful CorSec (An Empire Divided pp. 410-411, made
     # here: NEW_NPCS) against the flail gang, on Talus.
+    # 175 m as written in 092; migration 094 drew its field in to 75 m.
     ("talus", "Corsec vs. Flail Battle", 175, [
         ("CorSec", [(3, ["corsec_sergeant", "corsec_master_sergeant", "corsec_inspector_sergeant", "corsec_lieutenant"]),
                     (2, ["corsec_captain", "corsec_major", "corsec_chief"]),

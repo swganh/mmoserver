@@ -26,6 +26,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "ZoneServer/AttackableCreature.h"
+#include <algorithm>
+#include <sstream>
 
 #include <cstdlib>
 #include <string>
@@ -737,6 +739,16 @@ void AttackableCreature::_think(void)
         }
     }
 
+    // A battle: attack the nearest enemy (lair_enemies) in sight.
+    if (!mEnemySocialGroups.empty() && mCombatState != State_CombatReady)
+    {
+        if (AttackableCreature* enemy = _nearestEnemy(noticeRange()))
+        {
+            _startFight(enemy->getId());
+            return;
+        }
+    }
+
     bool playersNear = _nearestPlayer(noticeRange(), true) != NULL;
     if (mCombatState == State_Idle && playersNear)
     {
@@ -782,6 +794,32 @@ PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnore
         if (distance <= nearestDistance)
         {
             nearest = player;
+            nearestDistance = distance;
+        }
+    }
+    return nearest;
+}
+
+AttackableCreature* AttackableCreature::_nearestEnemy(float range)
+{
+    ObjectSet inRange;
+    gSpatialIndexManager->getObjectsInRange(this, &inRange, ObjType_Creature | ObjType_NPC, range, true);
+
+    AttackableCreature* nearest = NULL;
+    float nearestDistance = range;
+    for (Object* object : inRange)
+    {
+        AttackableCreature* other = dynamic_cast<AttackableCreature*>(object);
+        if (!other || other == this || !other->isSpawned() || other->isDead() || other->isIncapacitated()
+                || !_sameBuilding(other)
+                || std::find(mEnemySocialGroups.begin(), mEnemySocialGroups.end(), other->getSocialGroup()) == mEnemySocialGroups.end())
+        {
+            continue;
+        }
+        float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
+        if (distance <= nearestDistance)
+        {
+            nearest = other;
             nearestDistance = distance;
         }
     }
@@ -2009,6 +2047,25 @@ void AttackableCreature::respawn(void)
     if (this->hasInternalAttribute("creature_social_group"))
     {
         mSocialGroup = this->getInternalAttribute<std::string>("creature_social_group");
+    }
+
+    // A battle: its lair's enemies (lair_enemies, social groups separated by
+    // commas), whom it attacks on sight as an aggressive creature does players.
+    mEnemySocialGroups.clear();
+    if (LairObject* battleLair = dynamic_cast<LairObject*>(gWorldManager->getObjectById(this->getLairId())))
+    {
+        if (battleLair->hasInternalAttribute("lair_enemies"))
+        {
+            std::stringstream enemies(battleLair->getInternalAttribute<std::string>("lair_enemies"));
+            std::string enemy;
+            while (std::getline(enemies, enemy, ','))
+            {
+                if (!enemy.empty())
+                {
+                    mEnemySocialGroups.push_back(enemy);
+                }
+            }
+        }
     }
     else
     {

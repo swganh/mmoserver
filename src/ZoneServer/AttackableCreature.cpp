@@ -927,6 +927,22 @@ void AttackableCreature::_walkTo(const glm::vec3& destination, float speed, uint
     enableHoming();
 }
 
+// A world position in this creature's cell's coordinates: the inverse of
+// Object::getWorldPosition (the building's angle A; a cell offset at angle
+// phi = atan2(x, z) lies in the world at angle pi - A + phi).
+glm::vec3 AttackableCreature::_worldToCell(const glm::vec3& world) const
+{
+    const Object* root = getRootParent();
+    if (root == this)
+    {
+        return world;
+    }
+    glm::vec3 d = world - root->mPosition;
+    float length = std::sqrt(d.x * d.x + d.z * d.z);
+    float phi = std::atan2(d.x, d.z) + glm::angle(root->mDirection) - 3.14159265f;
+    return glm::vec3(std::sin(phi) * length, d.y, std::cos(phi) * length);
+}
+
 void AttackableCreature::_chase(void)
 {
     CreatureObject* target = dynamic_cast<CreatureObject*>(getTarget());
@@ -937,12 +953,34 @@ void AttackableCreature::_chase(void)
     glm::vec3 toTarget = target->mPosition - mPosition;
     if (mFixedInPlace)
     {
-        // It stands its ground: face the target (world positions, a cell's
-        // coordinates differ from the world's) and fight from there.
-        toTarget = target->getWorldPosition() - getWorldPosition();
-        if (std::abs(toTarget.x) + std::abs(toTarget.z) > 0.01f)
+        // It stands its ground: it turns to face the target and fights from
+        // there. Its facing is in its own cell's coordinates: a target in the
+        // same cell is there already; one elsewhere is brought into them.
+        if (getParentId() != 0 && target->getParentId() != getParentId())
         {
-            setDirection(toTarget.x, toTarget.z);
+            toTarget = _worldToCell(target->getWorldPosition()) - mPosition;
+        }
+        if (std::abs(toTarget.x) + std::abs(toTarget.z) < 0.01f)
+        {
+            return;
+        }
+        glm::quat before = mDirection;
+        setDirection(toTarget.x, toTarget.z);
+        // Tell the players around when it has turned (a moving creature's
+        // position updates carry its facing; this one does not move).
+        if (std::abs(before.y - mDirection.y) + std::abs(before.w - mDirection.w) > 0.05f
+                && !getRegisteredWatchers()->empty())
+        {
+            if (getParentId())
+            {
+                gMessageLib->sendDataTransformWithParent053(this);
+                gMessageLib->sendUpdateTransformMessageWithParent(this);
+            }
+            else
+            {
+                gMessageLib->sendDataTransform053(this);
+                gMessageLib->sendUpdateTransformMessage(this);
+            }
         }
         return;
     }

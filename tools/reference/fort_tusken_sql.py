@@ -345,6 +345,9 @@ ROOM_TIERS = {
     1: [("wiki", "tusken_commoner"), ("book", "tusken_raider"), ("book", "tusken_sniper")],
     2: [("wiki", "tusken_captain"), ("wiki", "tusken_chief"), ("book", "tusken_warlord")],
     3: [("wiki", "tusken_elite_guard")],
+    # Outdoors at a height of their own (cell 0: lair_keep_height).
+    4: [("book", "tusken_raider"), ("book", "tusken_sniper")],   # the catwalks
+    5: [("book", "tusken_sniper")],                              # the tower
 }
 ROOM_LAIR_FIRST = 6201
 ROOM_GROUP_FIRST = 6201      # one group per tier
@@ -386,7 +389,11 @@ def rooms():
 -- tools/reference/fort_tusken_sql.py --rooms; edit that, not this.
 --
 """ % ROOM_SPREAD)
-    if batch != "083":
+    if batch == "086":
+        out.write("-- Outdoors at a height of their own (lair_keep_height, migration 082): the\n"
+                  "-- catwalks (a raider and a sniper each) and the tower (two snipers), at\n"
+                  "-- the height marked, standing their ground (migration %s).\n--\n" % batch)
+    elif batch != "083":
         out.write("-- More spots (migration %s), to the groups of 083.\n--\n" % batch)
     for _, m in marks:
         out.write("--   %-4s cell %s  %6s %5s %6s  tier %s, %s\n" % (m["room"], m["cell"], m["x"], m["y"], m["z"], m["tier"], m["size"]))
@@ -398,10 +405,14 @@ def rooms():
         return ("(SELECT MIN(id) FROM swganh.non_persistent_npcs WHERE family = 8"
                 " AND id >= 3001 AND id < %d AND stf_variable_id = %s)" % (NPC_FIRST, sql_str(key)))
 
+    # Group rows numbered over all the tiers, so a tier keeps its rows; a batch
+    # writes the tiers it uses (083 and 084 wrote the first three).
+    used = {1, 2, 3} if batch in ("083", "084") else {int(m["tier"]) for _, m in marks}
     groups, row = [], ROOM_GROUP_ROW
     for tier, members in sorted(ROOM_TIERS.items()):
         for source, key in members:
-            groups.append("SELECT %d, %d, %s" % (row, ROOM_GROUP_FIRST + tier - 1, creature(source, key)))
+            if tier in used:
+                groups.append("SELECT %d, %d, %s" % (row, ROOM_GROUP_FIRST + tier - 1, creature(source, key)))
             row += 1
     out.write("INSERT IGNORE INTO swganh.creature_groups (id, creature_group_id, creature_id)\n  ")
     out.write("\n  UNION ALL ".join(groups) + ";\n\n")
@@ -413,7 +424,8 @@ def rooms():
         templates.append("(%d, %s, 'global_outlaw_neutral_none', 'lair_n', '', '')" % (lair_id, sql_str(LAIR_OBJECT)))
         lairs.append("  (%d, %d, 9, 1, %d, %d, 1, %s, %s, %s, %s, %s)" % (
             lair_id, SPAWN, lair_id, group, m["x"], m["y"], m["z"], m["oY"], m["oW"]))
-        for a, v in (("lair_cell", m["cell"]), ("lair_fix_position", 1), ("lair_invisible", 1),
+        where = ("lair_cell", m["cell"]) if m["cell"] != "0" else ("lair_keep_height", 1)
+        for a, v in (where, ("lair_fix_position", 1), ("lair_invisible", 1),
                      ("lair_wave_size", int(m["size"])), ("lair_passive_waves", 3),
                      ("lair_respawn_delay", CYCLE_MS), ("lair_creatures_max_spawn_distance", ROOM_SPREAD if batch in ("083", "084") else 0),
                      ("lair_creatures_respawn_delay", 60000),

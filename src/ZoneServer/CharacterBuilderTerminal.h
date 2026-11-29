@@ -96,6 +96,7 @@ private:
     void _handleWarpPlanetMenu(PlayerObject* player, int32 element);
     void _handleWarpDestinationMenu(PlayerObject* player, int32 element);
     void _toggleNpcsIgnore(PlayerObject* player);
+    void _markSpawnSpot(PlayerObject* player);
     BStringVector		mTestKitMenu;
     std::vector<uint32>	mTestKitItems;
 

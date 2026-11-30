@@ -124,7 +124,8 @@ bool ArtisanManager::handleRequestSurvey(Object* playerObject,Object* target,Mes
     }
     if(player->getSamplingState())
     {
-        gMessageLib->SendSystemMessage(::common::OutOfBand("error_message", "survey_sample"), player);
+        // survey_sample is not in the client's error_message: its nearest.
+        gMessageLib->SendSystemMessage(::common::OutOfBand("error_message", "survey_cant"), player);
         return false;
     }
 	// checks if we are in combat, dead or incapacitated
@@ -747,14 +748,14 @@ bool	ArtisanManager::stopSampling(PlayerObject* player, CurrentResource* resourc
     Inventory* inventory = dynamic_cast<Inventory*>(player->getEquipManager()->getEquippedObject(CreatureEquipSlot_Inventory));
     if(!inventory)
     {
-        gMessageLib->SendSystemMessage(::common::OutOfBand("error_message", "sample_gone"), player);
+        gMessageLib->SendSystemMessage(::common::OutOfBand("error_message", "survey_cant"), player);
         stop = true;
     }
 
     tool		= dynamic_cast<SurveyTool*>(inventory->getObjectById(tool->getId()));
     if(!tool)
     {
-        gMessageLib->SendSystemMessage(::common::OutOfBand("error_message", "sample_gone"), player);
+        gMessageLib->SendSystemMessage(::common::OutOfBand("error_message", "survey_cant"), player);
         stop = true;
     }
 

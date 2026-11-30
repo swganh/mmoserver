@@ -669,7 +669,10 @@ bool CombatManager::handleBrawlerMove(PlayerObject* attacker, uint64 targetId, O
                              : (target->getPvPStatus() & CreaturePvPStatus_Attackable) != 0);
         if (!eligible)
         {
-            gMessageLib->SendSystemMessage(::common::OutOfBand("error_message", "target_type_prohibited"), attacker);
+            // The Publish 14 client's error_message has no
+            // target_type_prohibited: it showed the key itself.
+            gMessageLib->SendSystemMessage(::common::OutOfBand("error_message",
+                (target && target->isDead()) ? "target_already_dead" : "target_not_attackable"), attacker);
             return false;
         }
         if (glm::distance(attacker->mPosition, target->mPosition) > range)

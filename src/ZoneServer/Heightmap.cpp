@@ -388,6 +388,7 @@ bool Heightmap::setupCache(int16 cacheResoulutionDivider)
 
     int32 zPos = 0;
     int32 xPos = 0;
+    uint64 waterPoints = 0;
 
     // int64 noOfIgnored = 0;
 
@@ -401,9 +402,11 @@ bool Heightmap::setupCache(int16 cacheResoulutionDivider)
             xPos = 0;
             for (int i = 0; i < heightMapWidth; i += mCacheResoulutionDivider)
             {
-                if (heightMapRow[i] & 0x80000)
+                if (heightMapRow[i] & 0x8000)
                 {
-                    DLOG(INFO) << "Found water, at position " << (-heightMapWidth/2) + i << " " << heightMapLine;
+                    // Counted, not logged one by one (the old test, 0x80000,
+                    // never matched a 16-bit height).
+                    ++waterPoints;
                 }
 
                 // Let's do this the right way, shall we? Pretend that we have a 15 bits signed value...
@@ -467,6 +470,7 @@ bool Heightmap::setupCache(int16 cacheResoulutionDivider)
         }
     }
     delete [] heightMapRow;
+    LOG(INFO) << "Heightmap: " << waterPoints << " cached points under water";
 
     mCacheAvaliable = status;
 
@@ -522,6 +526,26 @@ float Heightmap::getHeight(float x, float y)
     }
     height &= 0x7FFF;
     return ((float)height)/10;
+}
+
+bool Heightmap::isWater(float x, float y)
+{
+    if(!Open())
+    {
+        Connect();
+        if(!Open())
+        {
+            return false;
+        }
+    }
+
+    unsigned short raw;
+    fseek(hmp,getOffset(x,y),SEEK_SET);
+    if (fread(&raw,2,1,hmp) != 1)
+    {
+        return false;
+    }
+    return (raw & 0x8000) != 0;
 }
 
 //=============================================================================

@@ -217,8 +217,14 @@ void MessageLib::_sendToInRangeUnreliable(Message* message, Object* const object
     }
 }
 
-void MessageLib::_sendToInRangeUnreliableAddressed(Message* message, Object* const object, unsigned char priority, bool toSelf) {
+void MessageLib::_sendToInRangeUnreliableAddressed(Message* message, Object* const object, unsigned char priority, bool toSelf, Object* alsoKnownTo) {
     auto send = [=] (PlayerObject* const recipient) {
+        // A player whose client does not know the target cannot fill in the
+        // line ("NO GRAMMAR DATA FOR: [cbt_spam:shoot_hit]"): a battle npc
+        // near the player shooting at one beyond its view.
+        if (alsoKnownTo && alsoKnownTo != recipient && !alsoKnownTo->checkRegisteredWatchers(recipient)) {
+            return;
+        }
         mMessageFactory->StartMessage();
         mMessageFactory->addData(message->getData(), message->getSize());
         Message* copy = mMessageFactory->EndMessage();

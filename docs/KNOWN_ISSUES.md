@@ -1721,6 +1721,13 @@ about 30 m.
 
 Confirmed on the VM (Nov 2026): the range seemed right.
 
+
+Later (Nov 2026): krayts still took a while to notice a player, at 32 m. An
+aggressive creature's attack range now grows with its level above 40, half
+a metre a level, to 64 m: the krayts (levels 120-300) and the 5 other
+aggressive creatures above level 103 attack at 64 m, the 76 between levels
+41 and 103 at 32-63 m, the 375 up to level 40 at 32 m as before.
+Reconstructed; `creature_attack_range` still overrides it.
 ### 56. A level 275 krayt dragon hit for 1 — fixed
 
 Seen at the Krayt Graveyard (Nov 2026): six minutes of combat with a canyon

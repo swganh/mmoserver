@@ -1978,8 +1978,16 @@ void AttackableCreature::respawn(void)
             // An aggressive creature attacks a player who comes this close.
             // Reconstructed (no source gives it; was 15 m, which let a
             // player stand beside a krayt dragon): half the 64 m at which a
-            // creature notices players. creature_attack_range overrides it.
-            this->setAttackRange(32.0);
+            // creature notices players, and further for the great beasts
+            // seen from afar: half a metre a level above 40, to 64 m (a
+            // krayt dragon at level 100 or more; at 32 m it took a while to
+            // notice a player). creature_attack_range overrides it.
+            float attackRange = 32.0f;
+            if (getCL() > 40)
+            {
+                attackRange = std::min(64.0f, 32.0f + 0.5f * static_cast<float>(getCL() - 40));
+            }
+            this->setAttackRange(attackRange);
         }
     }
 

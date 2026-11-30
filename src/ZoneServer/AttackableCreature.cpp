@@ -44,6 +44,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "ZoneServer/CellObject.h"
 #include "ZoneServer/ContainerManager.h"
+#include "ZoneServer/Heightmap.h"
 #include "ZoneServer/Inventory.h"
 #include "ZoneServer/LairObject.h"
 #include "ZoneServer/NpcManager.h"
@@ -1504,8 +1505,11 @@ void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
         destination2.x = destination.x;
         destination2.y = destination.z;
 
+        // Not into water (KNOWN_ISSUES #59): a lair on a shore sent its
+        // creatures wandering into the lake.
         uint32 sentinel = 0;
-        while (glm::distance(homePosition, destination2) > getRoamingDistanceMax())
+        while (glm::distance(homePosition, destination2) > getRoamingDistanceMax()
+                || (gHeightmap && gHeightmap->isWater(destination.x, destination.z)))
         {
             destination = getRandomPosition(mPosition, 2*maxRangeX, 2*maxRangeZ);
             destination2.x = destination.x;
@@ -1780,8 +1784,18 @@ void AttackableCreature::respawn(void)
     float maxSpawnDistance = parent->getMaxSpawnDistance();
     if (static_cast<int32>(maxSpawnDistance + maxSpawnDistance) > 0)
     {
-        position.x = (position.x - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
-        position.z = (position.z - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
+        // A spot around the lair, on land if there is one (a lair on a shore
+        // spawned its creatures in the lake, KNOWN_ISSUES #59).
+        const glm::vec3 centre = position;
+        for (int attempt = 0; attempt < 10; ++attempt)
+        {
+            position.x = (centre.x - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
+            position.z = (centre.z - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
+            if (this->getParentId() != 0 || !gHeightmap || !gHeightmap->isWater(position.x, position.z))
+            {
+                break;
+            }
+        }
 
         // Give them a random dir.
         this->setRandomDirection();

@@ -759,15 +759,21 @@ uint8 NpcManager::_executeAttack(CreatureObject* attacker,CreatureObject* defend
         }
         else
         {
-            // creature_attack_light
-            animCrc = 0x8BF5B8B6;
+            // A creature's light attack, or its medium (heavy) one for a hard
+            // hit: the top third of its damage range. The client pairs each
+            // with the creature's own sound (cr_<creature>_attack_lgt and
+            // _attack_hvy); with only the light one, the sound heard did not
+            // match the animation (KNOWN_ISSUES #54). The names' crcs:
+            // creature_attack_light 0x8BF5B8B6, creature_attack_medium
+            // 0x52E3CB48, creature_attack_special_1_light 0xDEB2E613,
+            // _special_1_medium 0x7AEFAE24, _special_2_light 0x0F4B5E20,
+            // _special_2_medium 0x960DCB7A. (An older note here had some
+            // byte-reversed.)
+            int32 low = attackerNpc->getMinDamage();
+            int32 high = attackerNpc->getMaxDamage();
+            bool heavy = !attackResult && high > low && outcome.damage >= low + (2 * (high - low)) / 3;
+            animCrc = heavy ? 0x52E3CB48 : 0x8BF5B8B6;
         }
-        // creature_attack_light 0xB6B8F58B (reversed from WIKI 0x8BF5B8B6)
-        // creature_attack_medium 0x48CBE352 ( 0x52E3CB48 )
-        // creature_attack_special_1_medium 0x24AEEF7A
-        // creature_attack_special_1_light 0x13E6B2DE
-        // creature_attack_special_2_medium 0x7ACB0D96
-        // creature_attack_special_2_light 0x205E4B0F
         // creature_attack_ranged_light 0x8D49FC90
         // creature_attack_ranged_medium 0x59E0483C
 

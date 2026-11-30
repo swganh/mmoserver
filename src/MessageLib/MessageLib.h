@@ -677,7 +677,8 @@ private:
 	// As _sendToInRangeUnreliable, but each copy is addressed to its recipient:
 	// an object controller message the client shows only on its own object
 	// (combat spam).
-	void				_sendToInRangeUnreliableAddressed(Message* message, Object* const object, unsigned char priority, bool toSelf = true);
+	// Only to players who also know `alsoKnownTo` (a combat spam's target), when given.
+	void				_sendToInRangeUnreliableAddressed(Message* message, Object* const object, unsigned char priority, bool toSelf = true, Object* alsoKnownTo = NULL);
 	void				_sendToInRange(Message* message, Object* const object, unsigned char priority, bool to_self = true) const;
 
 	void				_sendToInRangeUnreliableChat(Message* message, const CreatureObject* object, unsigned char priority, uint32_t crc);

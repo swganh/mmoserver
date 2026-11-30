@@ -26,6 +26,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "ZoneServer/AttackableCreature.h"
+#include <algorithm>
+#include <sstream>
 
 #include <cstdlib>
 #include <string>
@@ -695,6 +697,15 @@ void AttackableCreature::_think(void)
         if (target && !target->isDead() && !target->isIncapacitated()
                 && checkDefenderList(target->getId()) && _withinLeash(target))
         {
+            // Out of reach with nowhere further to go (a rancor at its leash,
+            // shot at from 60 m): turn on the nearest enemy it can reach.
+            if (!_inReach(target) && glm::distance(mPosition, getHomePosition()) >= _leash() - 2.0f)
+            {
+                if (CreatureObject* closer = _nearestReachable())
+                {
+                    setTarget(closer->getId());
+                }
+            }
             return;
         }
         // A killer deathblows the player it incapacitated; others leave
@@ -738,6 +749,18 @@ void AttackableCreature::_think(void)
     }
 
     bool playersNear = _nearestPlayer(noticeRange(), true) != NULL;
+
+    // A battle: attack the nearest enemy (lair_enemies) in sight, while
+    // players are near to see it (those NPCs ignore count: they watch).
+    // With none, the battlefield rests as other creatures do.
+    if (playersNear && !mEnemySocialGroups.empty() && mCombatState != State_CombatReady)
+    {
+        if (AttackableCreature* enemy = _nearestEnemy(noticeRange()))
+        {
+            _startFight(enemy->getId());
+            return;
+        }
+    }
     if (mCombatState == State_Idle && playersNear)
     {
         mCombatState = State_Alerted;
@@ -782,6 +805,36 @@ PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnore
         if (distance <= nearestDistance)
         {
             nearest = player;
+            nearestDistance = distance;
+        }
+    }
+    return nearest;
+}
+
+AttackableCreature* AttackableCreature::_nearestEnemy(float range)
+{
+    ObjectSet inRange;
+    gSpatialIndexManager->getObjectsInRange(this, &inRange, ObjType_Creature | ObjType_NPC, range, true);
+
+    AttackableCreature* nearest = NULL;
+    float nearestDistance = range;
+    for (Object* object : inRange)
+    {
+        AttackableCreature* other = dynamic_cast<AttackableCreature*>(object);
+        if (!other || other == this || !other->isSpawned() || other->isDead() || other->isIncapacitated()
+                || !_sameBuilding(other)
+                || std::find(mEnemySocialGroups.begin(), mEnemySocialGroups.end(), other->getSocialGroup()) == mEnemySocialGroups.end()
+                // Only one it would keep fighting: an enemy past its leash was
+                // picked, dropped at once and picked again every tick, each
+                // time telling the players around (a flood that dropped one).
+                || !_withinLeash(other))
+        {
+            continue;
+        }
+        float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
+        if (distance <= nearestDistance)
+        {
+            nearest = other;
             nearestDistance = distance;
         }
     }
@@ -942,6 +995,42 @@ bool AttackableCreature::_sameBuilding(const Object* other) const
         return true;
     }
     return other->getParentId() != 0 && other->getRootParent() == getRootParent();
+}
+
+bool AttackableCreature::_inReach(CreatureObject* other) const
+{
+    return glm::distance(getWorldPosition(), other->getWorldPosition()) <= getWeaponMaxRange();
+}
+
+// The nearest creature or player it can reach now: one already fighting it
+// (its defenders), or in a battle an enemy close by.
+CreatureObject* AttackableCreature::_nearestReachable(void)
+{
+    CreatureObject* nearest = NULL;
+    float nearestDistance = getWeaponMaxRange();
+    for (uint64 id : *getDefenders())
+    {
+        CreatureObject* other = dynamic_cast<CreatureObject*>(gWorldManager->getObjectById(id));
+        if (!other || other->isDead() || other->isIncapacitated())
+        {
+            continue;
+        }
+        float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
+        if (distance <= nearestDistance)
+        {
+            nearest = other;
+            nearestDistance = distance;
+        }
+    }
+    if (!nearest && !mEnemySocialGroups.empty())
+    {
+        if (AttackableCreature* enemy = _nearestEnemy(getWeaponMaxRange()))
+        {
+            NpcManager::Instance()->engage(this, enemy->getId());
+            nearest = enemy;
+        }
+    }
+    return nearest;
 }
 
 // A world position in this creature's cell's coordinates: the inverse of
@@ -2009,6 +2098,25 @@ void AttackableCreature::respawn(void)
     if (this->hasInternalAttribute("creature_social_group"))
     {
         mSocialGroup = this->getInternalAttribute<std::string>("creature_social_group");
+    }
+
+    // A battle: its lair's enemies (lair_enemies, social groups separated by
+    // commas), whom it attacks on sight as an aggressive creature does players.
+    mEnemySocialGroups.clear();
+    if (LairObject* battleLair = dynamic_cast<LairObject*>(gWorldManager->getObjectById(this->getLairId())))
+    {
+        if (battleLair->hasInternalAttribute("lair_enemies"))
+        {
+            std::stringstream enemies(battleLair->getInternalAttribute<std::string>("lair_enemies"));
+            std::string enemy;
+            while (std::getline(enemies, enemy, ','))
+            {
+                if (!enemy.empty())
+                {
+                    mEnemySocialGroups.push_back(enemy);
+                }
+            }
+        }
     }
     else
     {

@@ -561,15 +561,16 @@ bool NpcManager::_verifyCombatState(CreatureObject* attacker, uint64 defenderId)
 			}
 			else if (dynamic_cast<AttackableCreature*>(defender))
 			{
-				// The target (defender) is a npc. Kill him!
-				// Here I think some validation would be great, don't wanna kill you piket-brother?
+				// The target (defender) is another npc: a battle (lair_enemies).
+				// It used the player branch's pointer, null here, and would have
+				// crashed the zone at the first npc-on-npc attack.
 
-				if (defenderPlayer->isIncapacitated())
+				if (defender->isIncapacitated())
 				{
 					// gMessageLib->sendSystemMessage(playerAttacker,L"","base_player","prose_target_incap");
 					return(false);
 				}
-				else if(defenderPlayer->isDead())
+				else if(defender->isDead())
 				{
 					return(false);
 				}
@@ -582,24 +583,24 @@ bool NpcManager::_verifyCombatState(CreatureObject* attacker, uint64 defenderId)
 				}
 
 				// put our target in combat state
-				if (!defenderPlayer->states.checkState(CreatureState_Combat))
+				if (!defender->states.checkState(CreatureState_Combat))
 				{
-					gStateManager.setCurrentActionState(defenderPlayer,CreatureState_Combat);
-                    gStateManager.setCurrentActionState(defenderPlayer,CreatureState_CombatAttitudeNormal);
+					gStateManager.setCurrentActionState(defender,CreatureState_Combat);
+                    gStateManager.setCurrentActionState(defender,CreatureState_CombatAttitudeNormal);
 				}
 
 				// update our defender list
-				if (!attackerNpc->checkDefenderList(defenderPlayer->getId()))
+				if (!attackerNpc->checkDefenderList(defender->getId()))
 				{
-					attackerNpc->addDefender(defenderPlayer->getId());
-					gMessageLib->sendDefenderUpdate(attackerNpc,1,attackerNpc->getDefenders()->size() - 1,defenderPlayer->getId());
+					attackerNpc->addDefender(defender->getId());
+					gMessageLib->sendDefenderUpdate(attackerNpc,1,attackerNpc->getDefenders()->size() - 1,defender->getId());
 				}
 
 				// update our targets defender list
-				if (!defenderPlayer->checkDefenderList(attackerNpc->getId()))
+				if (!defender->checkDefenderList(attackerNpc->getId()))
 				{
-					defenderPlayer->addDefender(attackerNpc->getId());
-					gMessageLib->sendDefenderUpdate(defenderPlayer,1,defenderPlayer->getDefenders()->size() - 1, attackerNpc->getId());
+					defender->addDefender(attackerNpc->getId());
+					gMessageLib->sendDefenderUpdate(defender,1,defender->getDefenders()->size() - 1, attackerNpc->getId());
 				}
 			}
 			return(true);

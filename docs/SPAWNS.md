@@ -435,6 +435,32 @@ props, and the fort's r13-r23 have none. Next: pathfinding in caves and
 bunkers (walkable paths from the client's building data), so creatures
 can follow players between rooms.
 
+## Battle sites
+
+NPCs fighting each other where the base data marks a battle
+(`planet_regions`). A lair with `lair_enemies` (social groups, separated by
+commas) makes its creatures attack the nearest of them within their leash,
+as an aggressive creature attacks players; each side has its half of the
+field (its own spawn area) and replaces its dead, so the battle goes on
+while players are near. `tools/reference/battle_sites_sql.py --batch <n>`:
+
+| Battle | Where | Sides | Migration |
+|---|---|---|---|
+| Tusken vs Jawa | Tatooine 5767, 3998 | Tusken Raiders; Jawas | 091 |
+| Nightsister vs Singing Mountain clan | Dathomir -2599, 1530 | each clan, rancors too | 091 |
+| Corsec vs Flail | Talus 2938, 6004 | lawful CorSec (An Empire Divided pp. 410-411, templates made here); the flail gang | 092, 094 (field 75 m) |
+| Poacher vs creature | Rori 773, -2109 | hunters (2004 guide p. 196; The Total Experience calls the poachers hunters); Rori's jax, squall, vir vur and kai tok | 093, 095 (field 75 m) |
+
+Left for a civil war branch: Imperial vs Gungan (Naboo) and Imperial vs
+Rebel (Talus), which need Imperial and Rebel NPCs. Who fights is the
+place's people; the numbers and mixes are reconstructed.
+
+Confirmed on the VM (Nov 2026): all four fighting, the dead replaced,
+players joining in with aggression on and left alone with it off. A wide
+field kept the sides apart (Talus, Rori): a side's half reaching 75 m from
+the marker brings them together; melee creatures out of reach of a
+shooter turn on an enemy they can reach.
+
 ## Plan
 
 1. **Tatooine first** (the planet the housing tests need populated):

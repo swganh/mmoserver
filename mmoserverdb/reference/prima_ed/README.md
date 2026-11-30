@@ -53,6 +53,11 @@ Reference data: migrations take their values from here and cite the page.
   table already has (it is used for those). Read the same way, every row
   checked by eye against the page; social groups normalised.
 
+  Added later (Nov 2026, from the VM's page images): the lawful CorSec
+  ranks of pp. 410-411 (CorSec Agent to CorSec Trooper, social group
+  CorSec, not aggressive), 13 rows, for the Corsec vs Flail battle on
+  Talus; the rogue CorSec rows were already here.
+
   The tables run over two facing pages. On the three pages where a
   planet's table starts partway down (pp. 424, 428, 468), the rows below
   the heading were first paired with the wrong facing row; they were read

@@ -431,3 +431,16 @@ Tatooine,Weequay champion,12,Weequay,—_,750,1250,750,1250,750,1250,55,60,no,35
 Yavin 4,Hutt expedition force leader,16,Hutt,_—,975,1625,975,1625,975,1625,70,75,no,40,1355,yes,no,yes,no,yes,no,no,,,480,481
 Yavin 4,Hutt expedition force member,12,Hutt,—,525,875,525,875,525,875,50,55,no,35,747,yes,no,yes,no,yes,no,no,,,480,481
 Yavin 4,Hutt expedition force surveyer,10,Hutt,_—,375,625,375,625,375,625,40,45,no,30,413,yes,no,yes,no,yes,no,no,,,480,481
+Corellia,CorSec Agent,7,CorSec,,262.5,437.5,262.5,437.5,262.5,437.5,35,40,no,30,121,no,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Cadet,2,CorSec,,37.5,62.5,37.5,62.5,37.5,62.5,10,20,no,25,20,no,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Captain,12,CorSec,,750,1250,750,1250,750,1250,55,60,no,35,747,yes,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Chief,17,CorSec,,1125,1875,1125,1875,1125,1875,80,85,no,45,1502,yes,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Comissioner,20,CorSec,,1350,2250,1350,2250,1350,2250,95,100,no,55,1997,yes,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Detective,7,CorSec,,262.5,437.5,262.5,437.5,262.5,437.5,35,40,no,30,121,no,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Inspector Sergeant,9,CorSec,,375,625,375,625,375,625,40,45,no,30,290,yes,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Investigator,5,CorSec,,75,125,75,125,75,125,25,30,no,30,40,no,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Lieutenant,10,CorSec,,450,750,450,750,450,750,45,50,no,30,413,yes,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Major,14,CorSec,,900,1500,900,1500,900,1500,65,70,no,40,1085,yes,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Master Sergeant,8,CorSec,,375,625,375,625,375,625,40,45,no,30,194,no,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Sergeant,6,CorSec,,225,375,225,375,225,375,30,35,no,30,68,no,no,yes,no,no,no,no,,,410,411
+Corellia,CorSec Trooper,4,CorSec,,56.25,93.75,56.25,93.75,56.25,93.75,20,25,no,30,30,no,no,yes,no,no,no,no,,,410,411

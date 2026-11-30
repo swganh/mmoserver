@@ -401,6 +401,9 @@ public:
     bool mIsRoaming;
     glm::vec3 _worldToCell(const glm::vec3& world) const;
     bool _sameBuilding(const Object* other) const;
+    AttackableCreature* _nearestEnemy(float range);
+    bool _inReach(CreatureObject* other) const;
+    CreatureObject* _nearestReachable(void);
     bool mFixedInPlace = false;	// in a cell or at a lair's own height: no roaming or chasing
 
     // If the creature moves forward to the target and stalk him to his "max stalk range".
@@ -452,6 +455,7 @@ public:
 
     bool mIsGroupAssist;
     std::string mSocialGroup;
+    std::vector<std::string> mEnemySocialGroups;	// lair_enemies: a battle
     bool mHarvested = false;
 
 

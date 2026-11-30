@@ -217,7 +217,7 @@ void MessageLib::_sendToInRangeUnreliable(Message* message, Object* const object
     }
 }
 
-void MessageLib::_sendToInRangeUnreliableAddressed(Message* message, Object* const object, unsigned char priority) {
+void MessageLib::_sendToInRangeUnreliableAddressed(Message* message, Object* const object, unsigned char priority, bool toSelf) {
     auto send = [=] (PlayerObject* const recipient) {
         mMessageFactory->StartMessage();
         mMessageFactory->addData(message->getData(), message->getSize());
@@ -237,7 +237,7 @@ void MessageLib::_sendToInRangeUnreliableAddressed(Message* message, Object* con
     });
 
     PlayerObject* const player = dynamic_cast<PlayerObject*>(object);
-    if(_checkPlayer(player)) {
+    if(toSelf && _checkPlayer(player)) {
         send(player);
     }
 

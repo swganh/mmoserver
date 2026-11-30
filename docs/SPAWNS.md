@@ -450,10 +450,16 @@ while players are near. `tools/reference/battle_sites_sql.py --batch <n>`:
 | Nightsister vs Singing Mountain clan | Dathomir -2599, 1530 | each clan, rancors too | 091 |
 | Corsec vs Flail | Talus 2938, 6004 | lawful CorSec (An Empire Divided pp. 410-411, templates made here); the flail gang | 092, 094 (field 75 m) |
 | Poacher vs creature | Rori 773, -2109 | hunters (2004 guide p. 196; The Total Experience calls the poachers hunters); Rori's jax, squall, vir vur and kai tok | 093, 095 (field 75 m) |
+| Imperial vs Gungan | Naboo 4825, -3820 | the 2004 guide's civil patrol, cadets and probots (pp. 186, 190, 196, levels 6-11, templates made here, faction imperial); An Empire Divided's Gungan army (6-14) | 096 (field 75 m) |
 
-Left for a civil war branch: Imperial vs Gungan (Naboo) and Imperial vs
-Rebel (Talus), which need Imperial and Rebel NPCs. Who fights is the
-place's people; the numbers and mixes are reconstructed.
+Who fights is the place's people; the numbers and mixes are
+reconstructed. The Imperials' models (the civil patrol in the Imperial
+soldier's uniform, the cadets in the officer's) and the weapon for the
+guide's "Imperial weapons (light)" and "Droid ranged weapons" (a scout
+blaster) are reconstructed too. The guide's stormtroopers are the cities'
+Crackdown garrisons, far stronger than the Gungans: left for the
+garrisons. Imperial vs Rebel on Talus has no battle region in the base
+data (`planet_regions`), so no place to put it yet.
 
 Confirmed on the VM (Nov 2026): all four fighting, the dead replaced,
 players joining in with aggression on and left alone with it off. A wide

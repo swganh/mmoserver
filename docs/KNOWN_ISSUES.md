@@ -1821,6 +1821,16 @@ hits show in the log. What is left is the attack itself: one generic
 `creature_attack_light` for every creature, which plays an animation but
 not the creature's own attack sound.
 
+Tried on the VM (Nov 2026): creatures fought with the player's bare hands
+(`unarmed_default_player`); they now have the client's creature weapon
+(`object/weapon/creature/shared_creature_default_weapon.iff`, on the base
+creature weapon with its `weaponEffect` and `attackType`), and a sound
+plays, though not the attack's (likely the vocalize). Sending hard hits as
+`creature_attack_medium` silenced it again, and was reverted. Still open:
+how the client picks a creature's attack sound (cr_<creature>_attack_lgt
+and _attack_hvy) for an attack; the creature's animation data in the
+client is the next place to look.
+
 ### 24. A cloned player stays a corpse — fixed
 
 Killed by womp rats near Bestine (three incaps inside the reset time, the

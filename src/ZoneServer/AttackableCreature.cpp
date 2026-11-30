@@ -1497,6 +1497,18 @@ void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
         enableHoming();
         SetReadyDelay(1);	// Want to start the homing asap.
         destination = getRandomPosition(getHomePosition(), 2*maxRangeX, 2*maxRangeZ);
+
+        // Not into water on the way home either (KNOWN_ISSUES #59); home
+        // itself was checked when the creature spawned.
+        for (uint32 tries = 0; gHeightmap && gHeightmap->isWater(destination.x, destination.z); tries++)
+        {
+            if (tries >= 100)
+            {
+                destination = getHomePosition();
+                break;
+            }
+            destination = getRandomPosition(getHomePosition(), 2*maxRangeX, 2*maxRangeZ);
+        }
     }
     else
     {

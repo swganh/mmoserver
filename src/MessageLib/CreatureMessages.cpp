@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "MessageLib.h"
 
 #include "ZoneServer/Bank.h"
+#include "ZoneServer/Faction.h"
 #include "ZoneServer/Inventory.h"
 #include "ZoneServer/ObjectFactory.h"
 #include "ZoneServer/PlayerObject.h"
@@ -1041,7 +1042,8 @@ bool MessageLib::sendUpdatePvpStatus(CreatureObject* creatureObject,PlayerObject
 
     if (!statusMask)
     {
-        mMessageFactory->addUint32(creatureObject->getPvPStatus());
+        // Faction enemies of the viewer show as enemies (docs/FACTIONS.md).
+        mMessageFactory->addUint32(pvpStatusSeenBy(creatureObject, targetObject));
     }
     else
     {

@@ -458,8 +458,10 @@ soldier's uniform, the cadets in the officer's) and the weapon for the
 guide's "Imperial weapons (light)" and "Droid ranged weapons" (a scout
 blaster) are reconstructed too. The guide's stormtroopers are the cities'
 Crackdown garrisons, far stronger than the Gungans: left for the
-garrisons. Imperial vs Rebel on Talus has no battle region in the base
-data (`planet_regions`), so no place to put it yet.
+garrisons. Imperial vs Rebel on Talus is not a battle: the base data has
+it as an exploration badge area only ("imp_reb_batle", -2452, 3846), the
+scene after a battle, its wrecked TIE bombers drawn by the client itself
+(the badge is awarded there; checked on the VM, Dec 2026).
 
 Confirmed on the VM (Nov 2026): all four fighting, the dead replaced,
 players joining in with aggression on and left alone with it off. A wide

@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "ZoneServer/AttackableCreature.h"
+#include "ZoneServer/Faction.h"
 #include <algorithm>
 #include <sstream>
 
@@ -749,6 +750,17 @@ void AttackableCreature::_think(void)
         }
     }
 
+    // The civil war: a side's NPCs attack the other side's members, covert
+    // or overt, who come as close (docs/FACTIONS.md).
+    if (mCombatState != State_CombatReady && common::IsFactionMember(getFaction().getAnsi()))
+    {
+        if (PlayerObject* enemy = _nearestPlayer(getAttackRange(), false, true))
+        {
+            _startFight(enemy->getId());
+            return;
+        }
+    }
+
     bool playersNear = _nearestPlayer(noticeRange(), true) != NULL;
 
     // A battle: attack the nearest enemy (lair_enemies) in sight, while
@@ -786,7 +798,7 @@ void AttackableCreature::_think(void)
     }
 }
 
-PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnored)
+PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnored, bool factionEnemiesOnly)
 {
     ObjectSet inRange;
     gSpatialIndexManager->getObjectsInRange(this, &inRange, ObjType_Player, range, true);
@@ -797,7 +809,8 @@ PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnore
     {
         PlayerObject* player = dynamic_cast<PlayerObject*>(*it);
         if (!player || !player->isConnected() || player->isDead() || player->isIncapacitated()
-                || (player->isIgnoredByNpcs() && !includeIgnored) || !_sameBuilding(player))
+                || (player->isIgnoredByNpcs() && !includeIgnored) || !_sameBuilding(player)
+                || (factionEnemiesOnly && !areFactionEnemies(this, player)))
         {
             continue;
         }

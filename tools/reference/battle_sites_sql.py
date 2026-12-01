@@ -93,6 +93,11 @@ NEW_NPCS = [("092", "CorSec %s" % rank, "corsec_%s" % key, CORSEC_MODEL) for ran
 # The 2004 guide's hunter (prima_2004/creatures.csv, p. 196): its weapon set
 # "Rebel weapons (light)" is a DL-44, as the 2004 camps have it.
 NEW_NPCS += [("093", "hunter", "hunter", "dressed_mercenary_weak_hum_m")]
+# The name keys as written in 096; migration 097 corrected the civil
+# patrol's and the probots' to the client's (imperial_civil_patrol_captain,
+# imperial_civil_patrolman, imperial_probot_drone, ...). Check a new key
+# against mmoserverdb/swganh/scripts/stf_variable.sql (file 923 is
+# mob/creature_names) before using it.
 # The 2004 guide's Imperials (prima_2004/creatures.csv, pp. 186, 190, 196)
 # for the Naboo battle. Reconstructed: the models (the civil patrol in the
 # Imperial soldier's uniform, the cadets in the officer's) and the weapons

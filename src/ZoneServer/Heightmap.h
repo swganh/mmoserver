@@ -75,6 +75,9 @@ public:
     }
     float getCachedHeight(float xPos, float zPos) const;
     float getHeight(float x, float y);
+    // Whether the point is under water: the heightmap's water bit (0x8000
+    // of each height, which getHeight strips). False if it cannot be read.
+    bool isWater(float x, float y);
     bool isReady();
     float compensateForInvalidHeightmap(float hmapRes, float clientRes, float allowedDeviation);//TODO: Re-evaluate need once heightmaps are corrected
 protected:

@@ -1772,7 +1772,7 @@ paired by position (the book's XP by level confirms it), and corrected in
 23 creatures (Dathomir 15, Endor 6, Tatooine 2) and their lairs' XP. The
 other pages have one table each and were not affected.
 
-### 59. Lairs are placed in water — open, low
+### 59. Lairs are placed in water — fixed, to test
 
 Seen on Corellia (Nov 2026): a vynock lair and its vynocks in a lake. A
 random lair's spot is tested against the city bands and the no-build
@@ -1781,6 +1781,15 @@ and rivers are in the client's terrain files (.trn water layers). To do:
 read the planets' water from the terrain files (or their water heights)
 and reject spots under water.
 
+
+Fixed (Nov 2026): the heightmaps carry a water bit (0x8000 of each
+height, which the height reads strip); `Heightmap::isWater` reads it, and
+a lair placed at random (lairs, camps, points of interest, battles) tries
+another spot when it lands in water. The cache's own water test checked
+0x80000, which a 16-bit height never has; it now counts the water points
+and logs "Heightmap: N cached points under water" at start. If N is 0 the
+heightmap files have no water bit and lairs can still land in water. To
+test: no lair or camp in Corellia's lakes.
 ### 58. NPC camps crashed the zone at start — fixed
 
 Seen on the first start with migration 053 (Nov 2026): the Tatooine zone

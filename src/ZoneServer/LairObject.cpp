@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "LairObject.h"
+#include "Heightmap.h"
 #include "StructureManager.h"
 #include "MissionManager.h"
 #include "AttackableCreature.h"
@@ -654,11 +655,18 @@ void LairObject::respawn(void)
             // (Fort Tusken, a stronghold): no no-build or band test.
             const bool atPoi = this->hasInternalAttribute("lair_at_poi")
                 && this->getInternalAttribute<std::string>("lair_at_poi") != "0";
-            const int attempts = atPoi ? 1 : 100;
+            // Not in water (KNOWN_ISSUES #59: a vynock lair in a Corellia lake),
+            // as the heightmap's water bit has it; a point of interest's spawn
+            // keeps no other test, so it has fewer tries.
+            const int attempts = atPoi ? 20 : 100;
             for (int attempt = 0; attempt < attempts; ++attempt)
             {
                 this->mPosition.x = position.x + (gRandom->getRand() % (int32)(xWidth+1));
                 this->mPosition.z = position.z + (gRandom->getRand() % (int32)(zHeight+1));
+                if (gHeightmap && gHeightmap->isWater(this->mPosition.x, this->mPosition.z) && attempt < attempts - 1)
+                {
+                    continue;
+                }
                 if (atPoi)
                 {
                     break;

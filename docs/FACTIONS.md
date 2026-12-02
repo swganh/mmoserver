@@ -91,7 +91,10 @@ A player who kills an Imperial or Rebel NPC (their share of the kill, as
 for experience: the top damage dealer, or each member of the top group
 within range) gains standing with the other side and loses as much with
 the NPC's: its level times `factionPointsPerLevel` (reconstructed), told
-in a custom system message until the client's own is known. Neutrals earn
+with the client's `base_player` messages (`prose_award_faction`,
+`prose_lose_faction`). The client also has `prose_max_faction` and
+`prose_min_faction`, so standing had a cap and a floor: their values are
+for the guides' pages. Neutrals earn
 it too: that is how a neutral reaches a side's join minimum. Standing is
 `character_faction` (one row a faction, made with the character). The
 CSR `/kill` deals no damage, so it earns nothing.

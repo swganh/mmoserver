@@ -216,10 +216,9 @@ void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc)
     }
     _addStanding(player, factionId(other), points);
     _addStanding(player, factionId(side), -points);
-    // Custom text until the client's own message for it is known.
-    std::wstring message = L"You gain " + std::to_wstring(points) + L" " + factionName(other) + L" faction standing and lose "
-                           + std::to_wstring(points) + L" " + factionName(side) + L" faction standing.";
-    gMessageLib->SendSystemMessage(message, player);
+    // The client's messages (string/en/base_player.stf).
+    gMessageLib->SendSystemMessage(::common::OutOfBand("base_player", "prose_award_faction", L"", L"", factionName(other), points), player);
+    gMessageLib->SendSystemMessage(::common::OutOfBand("base_player", "prose_lose_faction", L"", L"", factionName(side), points), player);
 }
 
 void FactionManager::_addStanding(PlayerObject* player, uint32 id, int32 points)

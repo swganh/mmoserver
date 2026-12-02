@@ -14,7 +14,12 @@ piece at a time.
   - 2 **overt** (special forces): the other side's overt players may attack
     them too, and they show as overt (the PvP status's overt flag).
 - **Rank** (`character_faction_status.faction_rank`): sent to the client
-  (the creature baseline); no row means on leave, rank 0.
+  (the creature baseline); no row means on leave, rank 0. The ranks are
+  `faction_ranks` (migration 099, from the client's
+  `datatables/faction/rank.iff`): 22, from recruit (0) to surface marshal
+  (21), each with the standing a promotion to it costs over the faction's
+  minimum. A server tunes them in the table, for example
+  `UPDATE swganh.faction_ranks SET cost = 300 WHERE name = 'lance_corporal';`.
 
 The character sheet shows the status (its faction state field).
 

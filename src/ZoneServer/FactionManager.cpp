@@ -61,18 +61,18 @@ std::wstring factionName(const std::string& faction)
 }
 
 void FactionManager::Init(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
-                          int32 standingMax)
+                          float lossRatio, int32 standingMax)
 {
     if (!mSingleton)
     {
-        mSingleton = new FactionManager(database, joinMinimum, resignHours, covertHours, pointsPerLevel, standingMax);
+        mSingleton = new FactionManager(database, joinMinimum, resignHours, covertHours, pointsPerLevel, lossRatio, standingMax);
     }
 }
 
 FactionManager::FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
-                               int32 standingMax)
+                               float lossRatio, int32 standingMax)
     : mDatabase(database), mJoinMinimum(joinMinimum), mResignHours(resignHours), mCovertHours(covertHours),
-      mPointsPerLevel(pointsPerLevel), mStandingMax(standingMax > 0 ? standingMax : 0), mLastProcess(0)
+      mPointsPerLevel(pointsPerLevel), mLossRatio(lossRatio), mStandingMax(standingMax > 0 ? standingMax : 0), mLastProcess(0)
 {
     if (DatabaseResult* result = mDatabase->executeSynchSql(
             "SELECT `rank`, name, cost FROM %s.faction_ranks ORDER BY `rank`", mDatabase->galaxy()))
@@ -93,7 +93,7 @@ FactionManager::FactionManager(Database* database, int32 joinMinimum, float resi
     }
     LOG(INFO) << "FactionManager: " << mRanks.size() << " ranks; join at " << mJoinMinimum << " standing, resigning "
               << mResignHours << " h, back to covert " << mCovertHours << " h; "
-              << mPointsPerLevel << " standing a kill per level; standing within "
+              << mPointsPerLevel << " standing a kill per level, " << mLossRatio << " times that lost; standing within "
               << (mStandingMax ? "+/-" + std::to_string(mStandingMax) : std::string("no limit"));
 }
 
@@ -204,7 +204,7 @@ bool FactionManager::promote(PlayerObject* player)
     return true;
 }
 
-void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc)
+void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc, float share)
 {
     const std::string side = npc->getFaction().getAnsi();
     if (!player || !common::IsFactionMember(side))
@@ -212,18 +212,19 @@ void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc)
         return;
     }
     const std::string other = side == "imperial" ? "rebel" : "imperial";
-    int32 points = static_cast<int32>(std::max<uint16>(npc->getCL(), 1) * mPointsPerLevel + 0.5f);
+    int32 points = static_cast<int32>(std::max<uint16>(npc->getCL(), 1) * mPointsPerLevel * share + 0.5f);
     if (points <= 0)
     {
         return;
     }
+    const int32 penalty = static_cast<int32>(points * mLossRatio + 0.5f);
     // The client's messages (string/en/base_player.stf); at the cap or
     // the floor, its "cannot gain/lose any more" instead.
     int32 gained = _addStanding(player, factionId(other), points);
     gMessageLib->SendSystemMessage(gained > 0
         ? ::common::OutOfBand("base_player", "prose_award_faction", L"", L"", factionName(other), gained)
         : ::common::OutOfBand("base_player", "prose_max_faction", L"", L"", factionName(other)), player);
-    int32 lost = -_addStanding(player, factionId(side), -points);
+    int32 lost = -_addStanding(player, factionId(side), -penalty);
     gMessageLib->SendSystemMessage(lost > 0
         ? ::common::OutOfBand("base_player", "prose_lose_faction", L"", L"", factionName(side), lost)
         : ::common::OutOfBand("base_player", "prose_min_faction", L"", L"", factionName(side)), player);

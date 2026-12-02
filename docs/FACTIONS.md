@@ -87,27 +87,33 @@ factionJoinMinimum = 200
 # Hours to resign, and to go back to covert from overt (0.01 = 36 s; 0 = at once).
 factionResignHours = 1
 factionCovertHours = 1
-# The standing a kill of a side's NPC gives with the other side, and takes
-# from its own, per level of the NPC (reconstructed).
+# The standing a kill of a side's NPC gives with the other side, per level
+# of the NPC, and what its own side takes, times the gain (the swganh wiki's
+# NPC Factions page: a CL 100 Rebel gives 100 Imperial, takes 150 Rebel).
 factionPointsPerLevel = 1
-# The most standing a player can have with a side; its negative is the least
-# (0 = no limit). Reconstructed: remembered by players as +/-5000.
+factionLossRatio = 1.5
+# The most standing a player can have with a faction; its negative is the
+# least (0 = no limit). The swganh wiki's NPC Factions page: "a number
+# ranging from 5000 to -5000".
 factionStandingMax = 5000
 ```
 
 The resign and covert hours are reconstructed too.
 
 A cap of 5000 and a join minimum of 200 put Lieutenant (5000) and the ranks
-above it out of reach, so either the cap grew with rank or it was higher;
-raise `factionStandingMax` (or set 0) for the whole ladder until a source
-settles it.
+above it out of reach, unless the cap was different for the two sides or
+grew with rank; no source here says. Raise `factionStandingMax` (or set 0)
+for the whole ladder.
 
 ## Faction standing from kills
 
-A player who kills an Imperial or Rebel NPC (their share of the kill, as
-for experience: the top damage dealer, or each member of the top group
-within range) gains standing with the other side and loses as much with
-the NPC's: its level times `factionPointsPerLevel` (reconstructed), told
+Each player who damaged an Imperial or Rebel NPC that dies, and is still
+near it, gains standing with the other side in proportion to their share of
+the damage ("10% of the damage to an npc worth 100 faction points will only
+receive 10 faction points", the swganh wiki's *NPC Factions*), and loses
+`factionLossRatio` times that with the NPC's side. An NPC is worth its
+level times `factionPointsPerLevel`. The wiki says the exact GCW amounts
+are not known; its example is what these settings give. It is told
 with the client's `base_player` messages (`prose_award_faction`,
 `prose_lose_faction`). At the cap or the floor (`factionStandingMax`) the
 client's `prose_max_faction` or `prose_min_faction` says so instead.
@@ -165,6 +171,23 @@ INSERT INTO swganh.character_faction_status (character_id, faction_status, facti
   attack an overt player of the other side.
 - **Battlefields** (pp. 382–383): PvE and PvP ones around player-built
   installations, held by the side owning the building.
+- **Publish 13.1 / 14** (the swganh wiki, *Declaring Faction status*
+  PRE- and POST-Pub 13.1): before, the recruiter changes the status, overt
+  at once and back to covert after "about %DI hours" (what is built here).
+  After, the client's `gcw.stf` and `player_faction.stf` messages: going
+  overt by a command, only as a combatant within 50 m of a friendly
+  player-placed faction HQ, taking 5 minutes; going covert in 30 seconds;
+  and no becoming a combatant in the field ("Go talk to a faction
+  recruiter"). The 30 seconds can be had now with
+  `factionCovertHours = 0.0083`.
+- **Other factions** (the wiki's *NPC Factions*; *An Empire Divided*,
+  p. 382): every NPC faction (CorSec, the Nightsisters, thugs...) has a
+  standing on the same -5000 to 5000 scale, hidden from the player; Like
+  3000 to 5000, Dislike -2999 to 2999, Hate -5000 to -3000. Aggressive NPCs
+  attack unless they Like the player, others only if they Hate them; a kill
+  costs 10 times the target's level with its faction and gives half that
+  with its enemies. Imperial and Rebel are the two shown, and their NPCs
+  attack enemy combatants whatever their standing.
 - The client's `base_player` strings for what comes next: `prose_tef`
   (a temporary enemy flag), `prose_covert_uncloak` (a scan revealing a
   covert operative), `covert_respawn_outside` / `_unaligned` /

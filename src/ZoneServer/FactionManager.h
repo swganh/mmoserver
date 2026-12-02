@@ -63,10 +63,11 @@ public:
     // to covert take (general.cfg; reconstructed, docs/FACTIONS.md).
     // pointsPerLevel: the standing a kill of a side's NPC gives with the
     // other side (and takes from its own), per level of the NPC
-    // (reconstructed). standingMax: the most standing a player can have
-    // with a side, and its negative the least (0: no limit; reconstructed).
+    // (reconstructed); lossRatio: what the NPC's own side takes, times the
+    // gain (the swganh wiki's 1.5). standingMax: the most standing a player
+    // can have with a side, and its negative the least (0: no limit).
     static void Init(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
-                     int32 standingMax);
+                     float lossRatio, int32 standingMax);
 
     // The faction table's id for "rebel" or "imperial", else 0.
     static uint32 factionId(const std::string& faction);
@@ -95,13 +96,14 @@ public:
     // Whether the player's standing covers the next rank's cost over the
     // minimum.
     bool canPromote(PlayerObject* player);
-    // Promotes and spends the cost (reconstructed: the guides don't say
-    // whether a promotion spends its standing).
+    // Promotes and spends the cost (titles are bought, the 2004 guide,
+    // p. 166).
     bool promote(PlayerObject* player);
 
-    // A player killed a side's NPC (their share of the kill, as for
-    // experience): standing with the other side, less with its own.
-    void awardKill(PlayerObject* player, CreatureObject* npc);
+    // A player did share (0-1) of the damage to a side's NPC that died:
+    // standing with the other side, and lossRatio times it less with the
+    // NPC's own (the swganh wiki, NPC Factions).
+    void awardKill(PlayerObject* player, CreatureObject* npc, float share);
 
     // Applies timed changes that are due, for the players in the zone
     // (from the world's 1 s update; works every 10 s).
@@ -111,7 +113,7 @@ public:
 
 private:
     FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
-                   int32 standingMax);
+                   float lossRatio, int32 standingMax);
     // Adds points (negative takes), kept within the cap and floor; returns
     // the points actually added.
     int32 _addStanding(PlayerObject* player, uint32 factionId, int32 points);
@@ -132,6 +134,7 @@ private:
     float               mResignHours;
     float               mCovertHours;
     float               mPointsPerLevel;
+    float               mLossRatio;
     int32               mStandingMax;
     std::vector<Rank>   mRanks;
     uint64              mLastProcess;

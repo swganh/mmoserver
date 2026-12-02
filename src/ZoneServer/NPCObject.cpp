@@ -39,6 +39,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Utils/rand.h"
 
 #include <cassert>
+#include <map>
 #include <cfloat>
 
 class DamageDealer
@@ -466,6 +467,31 @@ void NPCObject::updateAttackersXp(void)
 
     // You will only be given XP for the weapon types you used in the group, given that the group has done the most damage.
 
+    // The civil war: each player who damaged a side's NPC earns faction
+    // standing in proportion to their share of the damage, if still around
+    // (docs/FACTIONS.md).
+    if (gFactionManager)
+    {
+        std::map<uint64, int32> damageByPlayer;
+        int64 totalDamage = 0;
+        for (DamageDealer* dealer : mDamageDealers)
+        {
+            if (dealer->mDamage > 0)
+            {
+                damageByPlayer[dealer->mPlayerId] += dealer->mDamage;
+                totalDamage += dealer->mDamage;
+            }
+        }
+        for (const auto& each : damageByPlayer)
+        {
+            PlayerObject* player = dynamic_cast<PlayerObject*>(gWorldManager->getObjectById(each.first));
+            if (player && totalDamage > 0 && this->checkRegisteredWatchers(player))
+            {
+                gFactionManager->awardKill(player, this, static_cast<float>(each.second) / static_cast<float>(totalDamage));
+            }
+        }
+    }
+
     // Start with the easy part, get the individual players that have done the most damage.
     int32 topDamageByPlayer = 0;
     uint64 topPlayerId = 0;
@@ -596,19 +622,6 @@ void NPCObject::updateGroupDamage(DamageDealer* damageDealer)
 //
 void NPCObject::updateAttackersWeaponAndCombatXp(uint64 playerId, uint64 groupId, int32 damageDone, int32 weaponUsedMask)
 {
-	// The civil war: a share of a side's NPC kill earns faction standing
-	// (docs/FACTIONS.md), whatever experience it gives.
-	if (gFactionManager)
-	{
-		if (PlayerObject* killer = dynamic_cast<PlayerObject*>(gWorldManager->getObjectById(playerId)))
-		{
-			if (this->checkRegisteredWatchers(killer) && (!groupId || killer->getGroupId() == groupId))
-			{
-				gFactionManager->awardKill(killer, this);
-			}
-		}
-	}
-
 	// Combat XP is one tenth of the total weapon XP.
 	int32 combatXp = damageDone/10;
 	uint32 noOfWeaponsUsed = 0;

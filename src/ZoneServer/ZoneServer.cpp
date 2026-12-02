@@ -130,6 +130,7 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     ("factionResignHours", boost::program_options::value<float>()->default_value(1.0f))
     ("factionCovertHours", boost::program_options::value<float>()->default_value(1.0f))
     ("factionPointsPerLevel", boost::program_options::value<float>()->default_value(1.0f))
+    ("factionLossRatio", boost::program_options::value<float>()->default_value(1.5f))
     ("factionStandingMax", boost::program_options::value<int32>()->default_value(5000))
     ;
 
@@ -236,6 +237,7 @@ ZoneServer::ZoneServer(int argc, char* argv[])
                          configuration_variables_map_["factionResignHours"].as<float>(),
                          configuration_variables_map_["factionCovertHours"].as<float>(),
                          configuration_variables_map_["factionPointsPerLevel"].as<float>(),
+                         configuration_variables_map_["factionLossRatio"].as<float>(),
                          configuration_variables_map_["factionStandingMax"].as<int32>());
     (void)ForageManager::Instance();
     (void)ScoutManager::Instance();

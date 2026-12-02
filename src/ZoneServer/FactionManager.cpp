@@ -1,0 +1,320 @@
+/*
+---------------------------------------------------------------------------------------
+This source file is part of SWG:ANH (Star Wars Galaxies - A New Hope - Server Emulator)
+
+For more information, visit http://www.swganh.com
+
+Copyright (c) 2006 - 2010 The SWG:ANH Team
+---------------------------------------------------------------------------------------
+Use of this source code is governed by the GPL v3 license that can be found
+in the COPYING file or at http://www.gnu.org/licenses/gpl-3.0.html
+
+This library is free software; you can redistribute it and/or
+modify it under the terms of the GNU Lesser General Public
+License as published by the Free Software Foundation; either
+version 2.1 of the License, or (at your option) any later version.
+
+This library is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+Lesser General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public
+License along with this library; if not, write to the Free Software
+Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+---------------------------------------------------------------------------------------
+*/
+
+#include "ZoneServer/FactionManager.h"
+
+#include <ctime>
+#include <memory>
+
+#include "Utils/logger.h"
+
+#include "Common/FactionRules.h"
+#include "Common/OutOfBand.h"
+#include "DatabaseManager/Database.h"
+#include "DatabaseManager/DatabaseResult.h"
+#include "MessageLib/MessageLib.h"
+
+#include "ZoneServer/CreatureObject.h"
+#include "ZoneServer/PlayerObject.h"
+#include "ZoneServer/SpatialIndexManager.h"
+#include "ZoneServer/WorldManager.h"
+
+#include <cppconn/resultset.h>
+
+FactionManager* FactionManager::mSingleton = NULL;
+
+namespace {
+// How far a status change is shown around a player: the players and
+// faction NPCs they can see.
+const float kRefreshRange = 256.0f;
+const uint64 kProcessIntervalMs = 10000;
+
+std::wstring factionName(const std::string& faction)
+{
+    return faction == "imperial" ? L"Imperial" : faction == "rebel" ? L"Rebel" : L"";
+}
+}
+
+void FactionManager::Init(Database* database, int32 joinMinimum, float resignHours, float covertHours)
+{
+    if (!mSingleton)
+    {
+        mSingleton = new FactionManager(database, joinMinimum, resignHours, covertHours);
+    }
+}
+
+FactionManager::FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours)
+    : mDatabase(database), mJoinMinimum(joinMinimum), mResignHours(resignHours), mCovertHours(covertHours), mLastProcess(0)
+{
+    if (DatabaseResult* result = mDatabase->executeSynchSql(
+            "SELECT `rank`, name, cost FROM %s.faction_ranks ORDER BY `rank`", mDatabase->galaxy()))
+    {
+        if (result->getResultSet())
+        {
+            std::unique_ptr<sql::ResultSet>& rows = result->getResultSet();
+            while (rows->next())
+            {
+                Rank r;
+                r.rank = static_cast<uint8>(rows->getUInt(1));
+                r.name = rows->getString(2);
+                r.cost = rows->getUInt(3);
+                mRanks.push_back(r);
+            }
+        }
+        mDatabase->destroyResult(result);
+    }
+    LOG(INFO) << "FactionManager: " << mRanks.size() << " ranks; join at " << mJoinMinimum << " standing, resigning "
+              << mResignHours << " h, back to covert " << mCovertHours << " h";
+}
+
+uint32 FactionManager::factionId(const std::string& faction)
+{
+    return faction == "rebel" ? 2 : faction == "imperial" ? 3 : 0;
+}
+
+int32 FactionManager::standing(PlayerObject* player, uint32 id)
+{
+    int32 points = player->getFactionPointsByFactionId(id);
+    return points == -10000 ? 0 : points;  // -10000: no row
+}
+
+bool FactionManager::canJoin(PlayerObject* player, const std::string& faction)
+{
+    return standing(player, factionId(faction)) >= mJoinMinimum;
+}
+
+void FactionManager::join(PlayerObject* player, const std::string& faction)
+{
+    player->setFaction(faction.c_str());
+    player->setFactionRank(0);
+    player->setFactionPending(Pending_None, 0);
+    mDatabase->executeAsyncSql("UPDATE " + std::string(mDatabase->galaxy()) + ".character_attributes SET faction_id = "
+                               + std::to_string(factionId(faction)) + " WHERE character_id = " + std::to_string(player->getId()));
+    LOG(INFO) << "Player " << player->getId() << " joined the " << faction << " faction";
+    _setStatus(player, common::kFactionCovert, "covert_complete");
+}
+
+void FactionManager::goOvert(PlayerObject* player)
+{
+    player->setFactionPending(Pending_None, 0);
+    _setStatus(player, common::kFactionOvert, "overt_complete");
+}
+
+void FactionManager::requestCovert(PlayerObject* player)
+{
+    if (mCovertHours <= 0.0f)
+    {
+        player->setFactionPending(Pending_None, 0);
+        _setStatus(player, common::kFactionCovert, "covert_complete");
+        return;
+    }
+    _setPending(player, Pending_Covert, mCovertHours);
+}
+
+void FactionManager::requestResign(PlayerObject* player)
+{
+    if (mResignHours <= 0.0f)
+    {
+        _resign(player);
+        return;
+    }
+    _setPending(player, Pending_Resign, mResignHours);
+}
+
+void FactionManager::rescindResignation(PlayerObject* player)
+{
+    if (player->getFactionPending() == Pending_Resign)
+    {
+        player->setFactionPending(Pending_None, 0);
+        _save(player);
+    }
+}
+
+uint8 FactionManager::pendingChange(PlayerObject* player) const
+{
+    return player->getFactionPending();
+}
+
+const FactionManager::Rank* FactionManager::rank(uint8 r) const
+{
+    for (const Rank& each : mRanks)
+    {
+        if (each.rank == r)
+        {
+            return &each;
+        }
+    }
+    return NULL;
+}
+
+const FactionManager::Rank* FactionManager::nextRank(PlayerObject* player) const
+{
+    return rank(player->getFactionRank() + 1);
+}
+
+bool FactionManager::canPromote(PlayerObject* player)
+{
+    const Rank* next = nextRank(player);
+    return next && standing(player, factionId(player->getFaction().getAnsi())) - mJoinMinimum >= static_cast<int32>(next->cost);
+}
+
+bool FactionManager::promote(PlayerObject* player)
+{
+    if (!canPromote(player))
+    {
+        return false;
+    }
+    const Rank* next = nextRank(player);
+    uint32 id = factionId(player->getFaction().getAnsi());
+    if (!player->updateFactionPoints(id, -static_cast<int32>(next->cost)))
+    {
+        player->getFactionList()->push_back(std::make_pair(id, -static_cast<int32>(next->cost)));
+    }
+    mDatabase->executeAsyncSql("INSERT INTO " + std::string(mDatabase->galaxy()) + ".character_faction (character_id, faction_id, value) VALUES ("
+                               + std::to_string(player->getId()) + ", " + std::to_string(id) + ", " + std::to_string(standing(player, id))
+                               + ") ON DUPLICATE KEY UPDATE value = VALUES(value)");
+    player->setFactionRank(next->rank);
+    _save(player);
+    gMessageLib->sendFactionRankUpdate(player);
+    LOG(INFO) << "Player " << player->getId() << " promoted to " << next->name;
+    return true;
+}
+
+void FactionManager::process()
+{
+    uint64 now = gWorldManager->GetCurrentGlobalTick();
+    if (now - mLastProcess < kProcessIntervalMs)
+    {
+        return;
+    }
+    mLastProcess = now;
+    const PlayerAccMap* players = gWorldManager->getPlayerAccMap();
+    for (PlayerAccMap::const_iterator it = players->begin(); it != players->end(); ++it)
+    {
+        if (PlayerObject* player = const_cast<PlayerObject*>(it->second))
+        {
+            applyDue(player);
+        }
+    }
+}
+
+void FactionManager::applyDue(PlayerObject* player)
+{
+    uint8 change = player->getFactionPending();
+    if (change == Pending_None || static_cast<uint64>(std::time(NULL)) < player->getFactionPendingAt())
+    {
+        return;
+    }
+    player->setFactionPending(Pending_None, 0);
+    if (change == Pending_Resign)
+    {
+        _resign(player);
+    }
+    else if (change == Pending_Covert)
+    {
+        _setStatus(player, common::kFactionCovert, "covert_complete");
+    }
+}
+
+void FactionManager::_setStatus(PlayerObject* player, uint8 status, const char* message)
+{
+    player->setFactionStatus(status);
+    _save(player);
+    _refresh(player);
+    if (message)
+    {
+        gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", message), player);
+    }
+}
+
+void FactionManager::_resign(PlayerObject* player)
+{
+    std::string faction = player->getFaction().getAnsi();
+    player->setFaction("neutral");
+    player->setFactionRank(0);
+    player->setFactionStatus(common::kFactionOnLeave);
+    player->setFactionPending(Pending_None, 0);
+    mDatabase->executeAsyncSql("UPDATE " + std::string(mDatabase->galaxy()) + ".character_attributes SET faction_id = 1"
+                               " WHERE character_id = " + std::to_string(player->getId()));
+    _save(player);
+    _refresh(player);
+    gMessageLib->sendFactionRankUpdate(player);
+    gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "resign_complete", L"", L"", factionName(faction)), player);
+    LOG(INFO) << "Player " << player->getId() << " resigned from the " << faction << " faction";
+}
+
+void FactionManager::_setPending(PlayerObject* player, uint8 change, float hours)
+{
+    player->setFactionPending(change, static_cast<uint64>(std::time(NULL)) + static_cast<uint64>(hours * 3600.0f));
+    _save(player);
+}
+
+void FactionManager::_save(PlayerObject* player)
+{
+    mDatabase->executeAsyncSql("INSERT INTO " + std::string(mDatabase->galaxy())
+                               + ".character_faction_status (character_id, faction_status, faction_rank, pending_change, pending_at) VALUES ("
+                               + std::to_string(player->getId()) + ", " + std::to_string(player->getFactionStatus()) + ", "
+                               + std::to_string(player->getFactionRank()) + ", " + std::to_string(player->getFactionPending()) + ", "
+                               + std::to_string(player->getFactionPendingAt())
+                               + ") ON DUPLICATE KEY UPDATE faction_status = VALUES(faction_status), faction_rank = VALUES(faction_rank),"
+                               " pending_change = VALUES(pending_change), pending_at = VALUES(pending_at)");
+}
+
+void FactionManager::_refresh(PlayerObject* player)
+{
+    // The player's own flags: an overt member shows as one.
+    if (player->getFactionStatus() == common::kFactionOvert && common::IsFactionMember(player->getFaction().getAnsi()))
+    {
+        player->togglePvPStateOn(CreaturePvPStatus_Overt);
+    }
+    else
+    {
+        player->togglePvPStateOff(CreaturePvPStatus_Overt);
+    }
+    gMessageLib->sendUpdatePvpStatus(player, player);
+
+    // How the player and those around now see each other.
+    ObjectSet around;
+    gSpatialIndexManager->getObjectsInRange(player, &around, ObjType_Player | ObjType_NPC | ObjType_Creature, kRefreshRange, true);
+    for (Object* object : around)
+    {
+        CreatureObject* creature = dynamic_cast<CreatureObject*>(object);
+        if (!creature || creature == player)
+        {
+            continue;
+        }
+        if (PlayerObject* other = dynamic_cast<PlayerObject*>(creature))
+        {
+            gMessageLib->sendUpdatePvpStatus(player, other);
+            gMessageLib->sendUpdatePvpStatus(other, player);
+        }
+        else if (common::IsFactionMember(creature->getFaction().getAnsi()))
+        {
+            gMessageLib->sendUpdatePvpStatus(creature, player);
+        }
+    }
+}

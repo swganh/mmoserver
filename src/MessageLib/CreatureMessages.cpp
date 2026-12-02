@@ -1108,6 +1108,27 @@ void MessageLib::sendPostureUpdate(CreatureObject* creatureObject)
 
 //======================================================================================================================
 //
+// Creature Deltas Type 3
+// update: faction rank (docs/FACTIONS.md)
+//
+
+void MessageLib::sendFactionRankUpdate(CreatureObject* creatureObject)
+{
+    mMessageFactory->StartMessage();
+    mMessageFactory->addUint32(opDeltasMessage);
+    mMessageFactory->addUint64(creatureObject->getId());
+    mMessageFactory->addUint32(opCREO);
+    mMessageFactory->addUint8(3);
+    mMessageFactory->addUint32(5);
+    mMessageFactory->addUint16(1);
+    mMessageFactory->addUint16(12);
+    mMessageFactory->addUint8(creatureObject->getFactionRank());
+
+    _sendToInRange(mMessageFactory->EndMessage(),creatureObject,5,true);
+}
+
+//======================================================================================================================
+//
 // Creature Deltas Type 6
 // update: posture and state
 //

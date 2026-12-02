@@ -412,6 +412,7 @@ public:
 	bool				sendEquippedListUpdate_InRange(CreatureObject* creatureObject);
 	bool				sendEquippedItemUpdate_InRange(CreatureObject* creatureObject, uint64 itemId);
 	void				sendPostureUpdate(CreatureObject* creatureObject);
+	void				sendFactionRankUpdate(CreatureObject* creatureObject);
 	void				sendMoodUpdate(CreatureObject* creatureObject);
 	bool				sendBankCreditsUpdate(PlayerObject* playerObject);
 	bool				sendInventoryCreditsUpdate(PlayerObject* playerObject);

@@ -88,6 +88,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Utils/Singleton.h"
 
 #include "ZoneServer/HamService.h"
+#include "ZoneServer/FactionManager.h"
 
 #include <boost/thread/thread.hpp>
 
@@ -124,6 +125,10 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     ("ZoneName", boost::program_options::value<std::string>())
     ("writeResourceMaps", boost::program_options::value<bool>())
     ("heightMapResolution", boost::program_options::value<uint16>()->default_value(3))
+    // The civil war (docs/FACTIONS.md); reconstructed values.
+    ("factionJoinMinimum", boost::program_options::value<int32>()->default_value(0))
+    ("factionResignHours", boost::program_options::value<float>()->default_value(1.0f))
+    ("factionCovertHours", boost::program_options::value<float>()->default_value(1.0f))
     ;
 
     // This is to retrieve the ZoneName
@@ -225,6 +230,9 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     // The object will create itself upon first usage,
     (void)NonPersistentNpcFactory::Instance();
 
+    FactionManager::Init(mDatabase, configuration_variables_map_["factionJoinMinimum"].as<int32>(),
+                         configuration_variables_map_["factionResignHours"].as<float>(),
+                         configuration_variables_map_["factionCovertHours"].as<float>());
     (void)ForageManager::Instance();
     (void)ScoutManager::Instance();
     (void)NonPersistantObjectFactory::Instance();

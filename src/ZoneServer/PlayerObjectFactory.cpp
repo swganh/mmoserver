@@ -518,7 +518,8 @@ void PlayerObjectFactory::requestObject(ObjectFactoryCallback* ofCallback,uint64
             "character_matchmaking.match_1, character_matchmaking.match_2, character_matchmaking.match_3, character_matchmaking.match_4,"
             "character_attributes.force_current,character_attributes.force_max,character_attributes.new_player_exemptions,"
             "COALESCE(character_csr_flags.npcs_ignore, 0),"
-            "COALESCE(character_faction_status.faction_status, 0),COALESCE(character_faction_status.faction_rank, 0)"
+            "COALESCE(character_faction_status.faction_status, 0),COALESCE(character_faction_status.faction_rank, 0),"
+            "COALESCE(character_faction_status.pending_change, 0),COALESCE(character_faction_status.pending_at, 0)"
             " FROM %s.characters"
             " INNER JOIN %s.account ON(characters.account_id = account.account_id)"
             " INNER JOIN %s.banks ON (%" PRIu64 " = banks.id)"
@@ -713,7 +714,7 @@ PlayerObject* PlayerObjectFactory::_createPlayer(DatabaseResult* result)
 void PlayerObjectFactory::_setupDatabindings()
 {
     //player binding
-    mPlayerBinding = mDatabase->createDataBinding(188);
+    mPlayerBinding = mDatabase->createDataBinding(190);
     mPlayerBinding->addField(DFT_uint64,offsetof(PlayerObject,mId),8,0);
     mPlayerBinding->addField(DFT_uint64,offsetof(PlayerObject,mParentId),8,1);
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mAccountId),4,2);
@@ -758,6 +759,8 @@ void PlayerObjectFactory::_setupDatabindings()
     mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mNpcsIgnore),1,190);
     mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mFactionStatus),1,191);
     mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mFactionRank),1,192);
+    mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mFactionPending),1,193);
+    mPlayerBinding->addField(DFT_uint64,offsetof(PlayerObject,mFactionPendingAt),8,194);
 
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mHam.mHealth.mMaxHitPoints),4,132);
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mHam.mStrength.mMaxHitPoints),4,133);
@@ -796,7 +799,7 @@ void PlayerObjectFactory::_setupDatabindings()
         mPlayerBinding->addField(DFT_uint16,offsetof(PlayerObject,mCustomization)+(i*2),2,i + 17);//+113 = 183
 
     mPlayerBinding->addField(DFT_uint16,offsetof(PlayerObject,mCustomization[171]),2,130);
-    mPlayerBinding->addField(DFT_uint16,offsetof(PlayerObject,mCustomization[172]),2,131);				   //188 (with npcs_ignore, faction status and rank)
+    mPlayerBinding->addField(DFT_uint16,offsetof(PlayerObject,mCustomization[172]),2,131);				   //190 (with npcs_ignore, faction status, rank and pending change)
 
     //hair binding
     mHairBinding = mDatabase->createDataBinding(3);

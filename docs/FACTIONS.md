@@ -51,10 +51,46 @@ ids), which the client is told. So far: the 2004 guide's civil patrol,
 cadets and probots, at the Imperial vs Gungan battle on Naboo (migrations
 096, 097; `docs/SPAWNS.md`, battle sites).
 
-## Testing before the recruiters
+## The recruiters
 
-Until recruiters work, set a character's side in the database; it is read
-when the character logs in:
+The 29 recruiters (persistent NPCs, family 6, `Recruiter`; their side is
+their faction) talk through conversation 101 (migration 101), whose pages
+and options are the client's `string/en/faction_recruiter.stf` keys:
+
+- a neutral may join, as a covert member at rank 0, if their standing with
+  the side is at least the join minimum (`join_faction_denied` otherwise);
+- a member gets the member's greeting with their rank and the menu: go
+  overt (at once), go covert (after `factionCovertHours`), ask for a
+  promotion, resign (after `factionResignHours`) or rescind a resignation;
+- the other side's members get the brush-off (`greeting_hate`).
+
+A promotion needs the next rank's cost (`faction_ranks`) in standing over
+the join minimum, and spends it (reconstructed). Each change is saved at
+once (`character_faction_status`, `character_attributes.faction_id`) and
+shown to the player and everyone around; a timed change waits in
+`pending_change` / `pending_at` and is applied when due (checked every 10
+seconds, and when the player next talks to a recruiter).
+
+Settings (the zone's config, e.g. `general.cfg`; reconstructed until the
+guides' faction pages give the real values):
+
+```
+# The faction standing needed to join a side (and its minimum).
+factionJoinMinimum = 0
+# Hours to resign, and to go back to covert from overt (0.01 = 36 s; 0 = at once).
+factionResignHours = 1
+factionCovertHours = 1
+```
+
+Not yet: going on leave (no recruiter option for it in the strings), the
+faction shop, hirelings, training, selling intelligence, the shuttle
+extraction; and faction points to earn standing (step 2 below), so for now
+only a join minimum of 0 lets anyone join.
+
+## Setting a side by hand
+
+A character's side can also be set in the database; it is read when the
+character is loaded (a fresh login, or after a zone restart):
 
 ```sql
 -- Make the character Rebel and covert (2 = overt, 0 = on leave).
@@ -67,8 +103,7 @@ INSERT INTO swganh.character_faction_status (character_id, faction_status, facti
 
 ## Still to do
 
-1. Recruiters: join and resign, go covert, overt or on leave (with the
-   timers), promotions; their conversation from the client's strings.
+1. Recruiters: done (above), but for on leave and the faction services.
 2. Faction points: earned for kills of the other side, spent on ranks
    and the recruiters' goods.
 3. TEF (a player who helps an overt player becomes attackable), PvP

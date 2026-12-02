@@ -1,0 +1,124 @@
+/*
+---------------------------------------------------------------------------------------
+This source file is part of SWG:ANH (Star Wars Galaxies - A New Hope - Server Emulator)
+
+For more information, visit http://www.swganh.com
+
+Copyright (c) 2006 - 2010 The SWG:ANH Team
+---------------------------------------------------------------------------------------
+Use of this source code is governed by the GPL v3 license that can be found
+in the COPYING file or at http://www.gnu.org/licenses/gpl-3.0.html
+
+This library is free software; you can redistribute it and/or
+modify it under the terms of the GNU Lesser General Public
+License as published by the Free Software Foundation; either
+version 2.1 of the License, or (at your option) any later version.
+
+This library is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+Lesser General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public
+License along with this library; if not, write to the Free Software
+Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+---------------------------------------------------------------------------------------
+*/
+
+#ifndef ANH_ZONESERVER_FACTIONMANAGER_H
+#define ANH_ZONESERVER_FACTIONMANAGER_H
+
+#include <string>
+#include <vector>
+
+#include "Utils/typedefs.h"
+
+class Database;
+class PlayerObject;
+
+#define gFactionManager FactionManager::Instance()
+
+// The civil war for players (docs/FACTIONS.md): joining a side at its
+// recruiters, resigning, covert and overt, promotions. Status changes are
+// saved at once and shown to the player and those around them; the timed
+// ones (resigning, going back to covert) wait in
+// character_faction_status.pending_change until due.
+class FactionManager
+{
+public:
+    // What a timed change does when due (character_faction_status.pending_change).
+    enum PendingChange { Pending_None = 0, Pending_Covert = 1, Pending_Resign = 2 };
+
+    struct Rank
+    {
+        uint8       rank;
+        std::string name;   // key in string/en/faction_recruiter.stf
+        uint32      cost;   // standing over the faction's minimum
+    };
+
+    static FactionManager* Instance() { return mSingleton; }
+    // joinMinimum: the standing a side needs to join it (and keep while a
+    // member); resignHours, covertHours: how long resigning and going back
+    // to covert take (general.cfg; reconstructed, docs/FACTIONS.md).
+    static void Init(Database* database, int32 joinMinimum, float resignHours, float covertHours);
+
+    // The faction table's id for "rebel" or "imperial", else 0.
+    static uint32 factionId(const std::string& faction);
+    // A player's standing with a faction (character_faction; 0 if none).
+    int32 standing(PlayerObject* player, uint32 factionId);
+
+    int32 joinMinimum() const { return mJoinMinimum; }
+    uint32 resignHours() const { return hoursShown(mResignHours); }
+    uint32 covertHours() const { return hoursShown(mCovertHours); }
+
+    bool canJoin(PlayerObject* player, const std::string& faction);
+    // Joins as a covert member, rank 0.
+    void join(PlayerObject* player, const std::string& faction);
+    // Overt at once.
+    void goOvert(PlayerObject* player);
+    // Covert after covertHours (at once when 0).
+    void requestCovert(PlayerObject* player);
+    // Resigned after resignHours (at once when 0); rescind cancels it.
+    void requestResign(PlayerObject* player);
+    void rescindResignation(PlayerObject* player);
+    uint8 pendingChange(PlayerObject* player) const;
+
+    // The next rank, or NULL at the top.
+    const Rank* nextRank(PlayerObject* player) const;
+    const Rank* rank(uint8 rank) const;
+    // Whether the player's standing covers the next rank's cost over the
+    // minimum.
+    bool canPromote(PlayerObject* player);
+    // Promotes and spends the cost (reconstructed: the guides don't say
+    // whether a promotion spends its standing).
+    bool promote(PlayerObject* player);
+
+    // Applies timed changes that are due, for the players in the zone
+    // (from the world's 1 s update; works every 10 s).
+    void process();
+    // Applies a player's due change (also on login).
+    void applyDue(PlayerObject* player);
+
+private:
+    FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours);
+
+    static uint32 hoursShown(float hours) { return hours > 0.0f ? static_cast<uint32>(hours + 0.999f) : 0; }
+
+    void _setStatus(PlayerObject* player, uint8 status, const char* message);
+    void _resign(PlayerObject* player);
+    void _setPending(PlayerObject* player, uint8 change, float hours);
+    void _save(PlayerObject* player);
+    // Tells the player and everyone around how they now stand.
+    void _refresh(PlayerObject* player);
+
+    static FactionManager* mSingleton;
+
+    Database*           mDatabase;
+    int32               mJoinMinimum;
+    float               mResignHours;
+    float               mCovertHours;
+    std::vector<Rank>   mRanks;
+    uint64              mLastProcess;
+};
+
+#endif

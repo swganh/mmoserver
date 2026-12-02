@@ -63,8 +63,10 @@ public:
     // to covert take (general.cfg; reconstructed, docs/FACTIONS.md).
     // pointsPerLevel: the standing a kill of a side's NPC gives with the
     // other side (and takes from its own), per level of the NPC
-    // (reconstructed).
-    static void Init(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel);
+    // (reconstructed). standingMax: the most standing a player can have
+    // with a side, and its negative the least (0: no limit; reconstructed).
+    static void Init(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
+                     int32 standingMax);
 
     // The faction table's id for "rebel" or "imperial", else 0.
     static uint32 factionId(const std::string& faction);
@@ -108,8 +110,11 @@ public:
     void applyDue(PlayerObject* player);
 
 private:
-    FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel);
-    void _addStanding(PlayerObject* player, uint32 factionId, int32 points);
+    FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
+                   int32 standingMax);
+    // Adds points (negative takes), kept within the cap and floor; returns
+    // the points actually added.
+    int32 _addStanding(PlayerObject* player, uint32 factionId, int32 points);
 
     static uint32 hoursShown(float hours) { return hours > 0.0f ? static_cast<uint32>(hours + 0.999f) : 0; }
 
@@ -127,6 +132,7 @@ private:
     float               mResignHours;
     float               mCovertHours;
     float               mPointsPerLevel;
+    int32               mStandingMax;
     std::vector<Rank>   mRanks;
     uint64              mLastProcess;
 };

@@ -20,6 +20,8 @@ piece at a time.
   (21), each with the standing a promotion to it costs over the faction's
   minimum. A server tunes them in the table, for example
   `UPDATE swganh.faction_ranks SET cost = 300 WHERE name = 'lance_corporal';`.
+  The 2004 guide's military titles (p. 166) give the same costs, Recruit
+  10 to Colonel 6000, so the client's table is the era's.
 
 The character sheet shows the status (its faction state field).
 
@@ -61,29 +63,44 @@ and options are the client's `string/en/faction_recruiter.stf` keys:
   the side is at least the join minimum (`join_faction_denied` otherwise);
 - a member gets the member's greeting with their rank and the menu: go
   overt (at once), go covert (after `factionCovertHours`), ask for a
-  promotion, resign (after `factionResignHours`) or rescind a resignation;
+  promotion (overt only: "Special Forces characters can purchase military
+  titles", the 2004 guide, p. 166), resign (after `factionResignHours`) or
+  rescind a resignation;
 - the other side's members get the brush-off (`greeting_hate`).
 
 A promotion needs the next rank's cost (`faction_ranks`) in standing over
-the join minimum, and spends it (reconstructed). Each change is saved at
+the join minimum, and spends it: titles are bought with faction points like
+the other perks (p. 166), and a member must keep the 200 (*An Empire
+Divided*, p. 380). Each change is saved at
 once (`character_faction_status`, `character_attributes.faction_id`) and
 shown to the player and everyone around; a timed change waits in
 `pending_change` / `pending_at` and is applied when due (checked every 10
 seconds, and when the player next talks to a recruiter).
 
-Settings (the zone's config, e.g. `general.cfg`; reconstructed until the
-guides' faction pages give the real values):
+Settings (the zone's config, e.g. `general.cfg`):
 
 ```
-# The faction standing needed to join a side (and its minimum).
-factionJoinMinimum = 0
+# The faction standing needed to join a side, and to stay in it: "You must
+# collect 200 faction points to join a side, and you must maintain at least
+# 200 faction points to remain a member" (An Empire Divided, p. 380).
+factionJoinMinimum = 200
 # Hours to resign, and to go back to covert from overt (0.01 = 36 s; 0 = at once).
 factionResignHours = 1
 factionCovertHours = 1
 # The standing a kill of a side's NPC gives with the other side, and takes
-# from its own, per level of the NPC.
+# from its own, per level of the NPC (reconstructed).
 factionPointsPerLevel = 1
+# The most standing a player can have with a side; its negative is the least
+# (0 = no limit). Reconstructed: remembered by players as +/-5000.
+factionStandingMax = 5000
 ```
+
+The resign and covert hours are reconstructed too.
+
+A cap of 5000 and a join minimum of 200 put Lieutenant (5000) and the ranks
+above it out of reach, so either the cap grew with rank or it was higher;
+raise `factionStandingMax` (or set 0) for the whole ladder until a source
+settles it.
 
 ## Faction standing from kills
 
@@ -92,17 +109,19 @@ for experience: the top damage dealer, or each member of the top group
 within range) gains standing with the other side and loses as much with
 the NPC's: its level times `factionPointsPerLevel` (reconstructed), told
 with the client's `base_player` messages (`prose_award_faction`,
-`prose_lose_faction`). The client also has `prose_max_faction` and
-`prose_min_faction`, so standing had a cap and a floor: their values are
-for the guides' pages. Neutrals earn
-it too: that is how a neutral reaches a side's join minimum. Standing is
+`prose_lose_faction`). At the cap or the floor (`factionStandingMax`) the
+client's `prose_max_faction` or `prose_min_faction` says so instead.
+Neutrals earn it too: that is how a neutral reaches a side's join minimum. Standing is
 `character_faction` (one row a faction, made with the character). The
 CSR `/kill` deals no damage, so it earns nothing.
 
 Not yet: going on leave (no recruiter option for it in the strings), the
 faction shop, hirelings, training, selling intelligence, the shuttle
-extraction; and faction points to earn standing (step 2 below), so for now
-only a join minimum of 0 lets anyone join.
+extraction, and the faction mission terminals: "faction mission terminals
+give credits and faction points you can save to join the Empire or
+Rebellion" (*An Empire Divided*, p. 380). Until they come, a neutral
+reaches 200 by killing the other side's NPCs, or a test server sets
+`factionJoinMinimum = 0`.
 
 ## Setting a side by hand
 
@@ -117,6 +136,40 @@ INSERT INTO swganh.character_faction_status (character_id, faction_status, facti
   SELECT id, 1, 0 FROM swganh.characters WHERE firstname = 'Name'
   ON DUPLICATE KEY UPDATE faction_status = 1;
 ```
+
+## From the guides, for later
+
+- **On leave** (2004 guide, p. 167): "While on leave, you do not act as a
+  member of your faction, and you aren't identified as such in any way, but
+  you retain all of your faction points. If you choose to rejoin your
+  faction at any time, you may."
+- **Quitting** (p. 167): at a recruiter; "you can't join the opposing
+  faction until you earn enough faction points".
+- **Perks** (pp. 166–167), bought from a recruiter with faction points:
+  military titles (above); installations, placed only by Special Forces and
+  firing on Special Forces enemies (minefield 250, turrets 1000–2000, HQs
+  5000–40,000, S.F. HQs 7500–60,000); Imperial uniforms, 200 a piece,
+  worn only while Special Forces; hired soldiers (Imperial: trooper 150 to
+  AT-ST 13,500; Rebel: trooper 150 to 450); training (points into
+  experience); furniture (banners); Special Forces weapons; armour
+  (Imperial only); armorsmith schematics (Rebel assault, battle and marine;
+  Imperial assault, scout and stormtrooper); a bye on smuggling searches.
+  The guide's tables have each item's cost.
+- **Species** (*An Empire Divided*, p. 381): the Empire "imposes a faction
+  point-earning penalty to species other than human and Zabrak"; the
+  Rebels take all species. The size of the penalty isn't given.
+- **Healing** (p. 380): medics and doctors of one faction cannot heal
+  members of the other.
+- **Towns** (p. 382): many lean to a side (Bestine Imperial, Anchorhead
+  safe for Rebels); depending on the town, its stormtroopers or Rebel NPCs
+  attack an overt player of the other side.
+- **Battlefields** (pp. 382–383): PvE and PvP ones around player-built
+  installations, held by the side owning the building.
+- The client's `base_player` strings for what comes next: `prose_tef`
+  (a temporary enemy flag), `prose_covert_uncloak` (a scan revealing a
+  covert operative), `covert_respawn_outside` / `_unaligned` /
+  `_unfriendly` (cloning outside a friendly facility resets an overt player
+  to combatant), `must_be_declared`, `prose_coa_bonus`.
 
 ## Still to do
 

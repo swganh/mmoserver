@@ -127,6 +127,8 @@ void Recruiter::filterConversationOptions(ConversationPage* page, std::vector<Co
         const std::string key = option->mStfVariable.getAnsi();
         if ((key == "option_go_declared" && status != common::kFactionCovert)
                 || (key == "option_go_covert" && (status != common::kFactionOvert || pending == FactionManager::Pending_Covert))
+                // Military titles are for Special Forces (the 2004 guide, p. 166).
+                || (key == "option_promotion" && status != common::kFactionOvert)
                 || (key == "option_resign_from_faction" && pending == FactionManager::Pending_Resign)
                 || (key == "option_recind_resignation" && pending != FactionManager::Pending_Resign))
         {

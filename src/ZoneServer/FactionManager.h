@@ -33,6 +33,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "Utils/typedefs.h"
 
+class CreatureObject;
 class Database;
 class PlayerObject;
 
@@ -60,7 +61,10 @@ public:
     // joinMinimum: the standing a side needs to join it (and keep while a
     // member); resignHours, covertHours: how long resigning and going back
     // to covert take (general.cfg; reconstructed, docs/FACTIONS.md).
-    static void Init(Database* database, int32 joinMinimum, float resignHours, float covertHours);
+    // pointsPerLevel: the standing a kill of a side's NPC gives with the
+    // other side (and takes from its own), per level of the NPC
+    // (reconstructed).
+    static void Init(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel);
 
     // The faction table's id for "rebel" or "imperial", else 0.
     static uint32 factionId(const std::string& faction);
@@ -93,6 +97,10 @@ public:
     // whether a promotion spends its standing).
     bool promote(PlayerObject* player);
 
+    // A player killed a side's NPC (their share of the kill, as for
+    // experience): standing with the other side, less with its own.
+    void awardKill(PlayerObject* player, CreatureObject* npc);
+
     // Applies timed changes that are due, for the players in the zone
     // (from the world's 1 s update; works every 10 s).
     void process();
@@ -100,7 +108,8 @@ public:
     void applyDue(PlayerObject* player);
 
 private:
-    FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours);
+    FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel);
+    void _addStanding(PlayerObject* player, uint32 factionId, int32 points);
 
     static uint32 hoursShown(float hours) { return hours > 0.0f ? static_cast<uint32>(hours + 0.999f) : 0; }
 
@@ -117,6 +126,7 @@ private:
     int32               mJoinMinimum;
     float               mResignHours;
     float               mCovertHours;
+    float               mPointsPerLevel;
     std::vector<Rank>   mRanks;
     uint64              mLastProcess;
 };

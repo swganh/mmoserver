@@ -129,6 +129,7 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     ("factionJoinMinimum", boost::program_options::value<int32>()->default_value(0))
     ("factionResignHours", boost::program_options::value<float>()->default_value(1.0f))
     ("factionCovertHours", boost::program_options::value<float>()->default_value(1.0f))
+    ("factionPointsPerLevel", boost::program_options::value<float>()->default_value(1.0f))
     ;
 
     // This is to retrieve the ZoneName
@@ -232,7 +233,8 @@ ZoneServer::ZoneServer(int argc, char* argv[])
 
     FactionManager::Init(mDatabase, configuration_variables_map_["factionJoinMinimum"].as<int32>(),
                          configuration_variables_map_["factionResignHours"].as<float>(),
-                         configuration_variables_map_["factionCovertHours"].as<float>());
+                         configuration_variables_map_["factionCovertHours"].as<float>(),
+                         configuration_variables_map_["factionPointsPerLevel"].as<float>());
     (void)ForageManager::Instance();
     (void)ScoutManager::Instance();
     (void)NonPersistantObjectFactory::Instance();

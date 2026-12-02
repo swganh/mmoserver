@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 ---------------------------------------------------------------------------------------
 */
 
+#include "FactionManager.h"
 #include "NPCObject.h"
 
 #include "Heightmap.h"
@@ -595,6 +596,19 @@ void NPCObject::updateGroupDamage(DamageDealer* damageDealer)
 //
 void NPCObject::updateAttackersWeaponAndCombatXp(uint64 playerId, uint64 groupId, int32 damageDone, int32 weaponUsedMask)
 {
+	// The civil war: a share of a side's NPC kill earns faction standing
+	// (docs/FACTIONS.md), whatever experience it gives.
+	if (gFactionManager)
+	{
+		if (PlayerObject* killer = dynamic_cast<PlayerObject*>(gWorldManager->getObjectById(playerId)))
+		{
+			if (this->checkRegisteredWatchers(killer) && (!groupId || killer->getGroupId() == groupId))
+			{
+				gFactionManager->awardKill(killer, this);
+			}
+		}
+	}
+
 	// Combat XP is one tenth of the total weapon XP.
 	int32 combatXp = damageDone/10;
 	uint32 noOfWeaponsUsed = 0;

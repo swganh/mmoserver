@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "ZoneServer/FactionManager.h"
 
+#include <algorithm>
 #include <ctime>
 #include <memory>
 
@@ -59,16 +60,17 @@ std::wstring factionName(const std::string& faction)
 }
 }
 
-void FactionManager::Init(Database* database, int32 joinMinimum, float resignHours, float covertHours)
+void FactionManager::Init(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel)
 {
     if (!mSingleton)
     {
-        mSingleton = new FactionManager(database, joinMinimum, resignHours, covertHours);
+        mSingleton = new FactionManager(database, joinMinimum, resignHours, covertHours, pointsPerLevel);
     }
 }
 
-FactionManager::FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours)
-    : mDatabase(database), mJoinMinimum(joinMinimum), mResignHours(resignHours), mCovertHours(covertHours), mLastProcess(0)
+FactionManager::FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel)
+    : mDatabase(database), mJoinMinimum(joinMinimum), mResignHours(resignHours), mCovertHours(covertHours),
+      mPointsPerLevel(pointsPerLevel), mLastProcess(0)
 {
     if (DatabaseResult* result = mDatabase->executeSynchSql(
             "SELECT `rank`, name, cost FROM %s.faction_ranks ORDER BY `rank`", mDatabase->galaxy()))
@@ -88,7 +90,8 @@ FactionManager::FactionManager(Database* database, int32 joinMinimum, float resi
         mDatabase->destroyResult(result);
     }
     LOG(INFO) << "FactionManager: " << mRanks.size() << " ranks; join at " << mJoinMinimum << " standing, resigning "
-              << mResignHours << " h, back to covert " << mCovertHours << " h";
+              << mResignHours << " h, back to covert " << mCovertHours << " h; "
+              << mPointsPerLevel << " standing a kill per level";
 }
 
 uint32 FactionManager::factionId(const std::string& faction)
@@ -190,18 +193,45 @@ bool FactionManager::promote(PlayerObject* player)
     }
     const Rank* next = nextRank(player);
     uint32 id = factionId(player->getFaction().getAnsi());
-    if (!player->updateFactionPoints(id, -static_cast<int32>(next->cost)))
-    {
-        player->getFactionList()->push_back(std::make_pair(id, -static_cast<int32>(next->cost)));
-    }
-    mDatabase->executeAsyncSql("INSERT INTO " + std::string(mDatabase->galaxy()) + ".character_faction (character_id, faction_id, value) VALUES ("
-                               + std::to_string(player->getId()) + ", " + std::to_string(id) + ", " + std::to_string(standing(player, id))
-                               + ") ON DUPLICATE KEY UPDATE value = VALUES(value)");
+    _addStanding(player, id, -static_cast<int32>(next->cost));
     player->setFactionRank(next->rank);
     _save(player);
     gMessageLib->sendFactionRankUpdate(player);
     LOG(INFO) << "Player " << player->getId() << " promoted to " << next->name;
     return true;
+}
+
+void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc)
+{
+    const std::string side = npc->getFaction().getAnsi();
+    if (!player || !common::IsFactionMember(side))
+    {
+        return;
+    }
+    const std::string other = side == "imperial" ? "rebel" : "imperial";
+    int32 points = static_cast<int32>(std::max<uint16>(npc->getCL(), 1) * mPointsPerLevel + 0.5f);
+    if (points <= 0)
+    {
+        return;
+    }
+    _addStanding(player, factionId(other), points);
+    _addStanding(player, factionId(side), -points);
+    // Custom text until the client's own message for it is known.
+    std::wstring message = L"You gain " + std::to_wstring(points) + L" " + factionName(other) + L" faction standing and lose "
+                           + std::to_wstring(points) + L" " + factionName(side) + L" faction standing.";
+    gMessageLib->SendSystemMessage(message, player);
+}
+
+void FactionManager::_addStanding(PlayerObject* player, uint32 id, int32 points)
+{
+    if (player->getFactionPointsByFactionId(id) == -10000)  // no row yet
+    {
+        player->getFactionList()->push_back(std::make_pair(id, 0));
+    }
+    player->updateFactionPoints(id, points);
+    mDatabase->executeAsyncSql("INSERT INTO " + std::string(mDatabase->galaxy()) + ".character_faction (character_id, faction_id, value) VALUES ("
+                               + std::to_string(player->getId()) + ", " + std::to_string(id) + ", " + std::to_string(standing(player, id))
+                               + ") ON DUPLICATE KEY UPDATE value = VALUES(value)");
 }
 
 void FactionManager::process()

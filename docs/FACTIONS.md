@@ -80,7 +80,21 @@ factionJoinMinimum = 0
 # Hours to resign, and to go back to covert from overt (0.01 = 36 s; 0 = at once).
 factionResignHours = 1
 factionCovertHours = 1
+# The standing a kill of a side's NPC gives with the other side, and takes
+# from its own, per level of the NPC.
+factionPointsPerLevel = 1
 ```
+
+## Faction standing from kills
+
+A player who kills an Imperial or Rebel NPC (their share of the kill, as
+for experience: the top damage dealer, or each member of the top group
+within range) gains standing with the other side and loses as much with
+the NPC's: its level times `factionPointsPerLevel` (reconstructed), told
+in a custom system message until the client's own is known. Neutrals earn
+it too: that is how a neutral reaches a side's join minimum. Standing is
+`character_faction` (one row a faction, made with the character). The
+CSR `/kill` deals no damage, so it earns nothing.
 
 Not yet: going on leave (no recruiter option for it in the strings), the
 faction shop, hirelings, training, selling intelligence, the shuttle
@@ -104,8 +118,8 @@ INSERT INTO swganh.character_faction_status (character_id, faction_status, facti
 ## Still to do
 
 1. Recruiters: done (above), but for on leave and the faction services.
-2. Faction points: earned for kills of the other side, spent on ranks
-   and the recruiters' goods.
+2. Faction points: earned for kills (above) and spent on ranks; still to
+   come, the recruiters' goods and the guides' amounts.
 3. TEF (a player who helps an overt player becomes attackable), PvP
    between overt players, death and the faction status.
 4. City garrisons: the guide's Crackdown troops in the towns, patrolling

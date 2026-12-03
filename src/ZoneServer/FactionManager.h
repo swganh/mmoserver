@@ -56,6 +56,7 @@ public:
         uint8       rank;
         std::string name;   // key in string/en/faction_recruiter.stf
         uint32      cost;   // standing over the faction's minimum
+        uint32      cap;    // the most standing with one's side at this rank (0: standingMax)
     };
 
     // The settings (the zone's config; docs/FACTIONS.md).
@@ -136,6 +137,9 @@ private:
 
     void _setStatus(PlayerObject* player, uint8 status, const char* message);
     void _resign(PlayerObject* player);
+    // The most standing a player can have with a faction: their rank's cap
+    // with their own side, else standingMax (0: no limit).
+    int32 _cap(PlayerObject* player, uint32 factionId) const;
     void _setPending(PlayerObject* player, uint8 change, float hours);
     void _setPendingSeconds(PlayerObject* player, uint8 change, uint32 seconds);
     void _save(PlayerObject* player);

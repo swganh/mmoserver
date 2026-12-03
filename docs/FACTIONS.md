@@ -103,7 +103,8 @@ factionCovertSeconds = 30
 # Cloning puts a member on leave ("Upon cloning all players will be reset to
 # on-leave status", update notes, 25 February 2005).
 factionCloneOnLeave = true
-# The most standing a player can have with a faction; its negative is the
+# The most standing a player can have with a faction other than their own
+# side (with their side, their rank's cap, below); its negative is the
 # least (0 = no limit). The swganh wiki's NPC Factions page: "a number
 # ranging from 5000 to -5000".
 factionStandingMax = 5000
@@ -161,8 +162,12 @@ The swganh wiki's publish notes (`PublishList`):
 - Publish 13 (10 February 2005): smugglers buying faction points have no
   artificial cap, "their actual point cap", and "rising in rank raises the
   cap as normal": the cap on standing grows with rank. The client's
-  `rank.iff` has no cap column, so the amounts are still to find; until
-  then the flat `factionStandingMax`. Also the option to show the faction
+  `datatables/faction` holds only `rank.iff`, with no cap column: the caps
+  were the server's. `faction_ranks.standing_cap` (migration 102) holds
+  them, RECONSTRUCTED: 5000, or the next promotion's cost plus 200 where
+  that is more (Second Lieutenant 5200 up to 7700 at the top), so every
+  rank can be reached. A server tunes them there; 0 uses
+  `factionStandingMax`. Also the option to show the faction
   rank over a character.
 - 25 February 2005: "Upon cloning all players will be reset to on-leave
   status" (built, `factionCloneOnLeave`). The client's older

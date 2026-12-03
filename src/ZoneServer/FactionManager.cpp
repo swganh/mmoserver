@@ -79,7 +79,7 @@ FactionManager::FactionManager(Database* database, const Settings& settings)
         mSettings.standingMax = 0;
     }
     if (DatabaseResult* result = mDatabase->executeSynchSql(
-            "SELECT `rank`, name, cost FROM %s.faction_ranks ORDER BY `rank`", mDatabase->galaxy()))
+            "SELECT `rank`, name, cost, standing_cap FROM %s.faction_ranks ORDER BY `rank`", mDatabase->galaxy()))
     {
         if (result->getResultSet())
         {
@@ -90,6 +90,7 @@ FactionManager::FactionManager(Database* database, const Settings& settings)
                 r.rank = static_cast<uint8>(rows->getUInt(1));
                 r.name = rows->getString(2);
                 r.cost = rows->getUInt(3);
+                r.cap = rows->getUInt(4);
                 mRanks.push_back(r);
             }
         }
@@ -302,6 +303,19 @@ void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc, float 
         : ::common::OutOfBand("base_player", "prose_min_faction", L"", L"", factionName(side)), player);
 }
 
+int32 FactionManager::_cap(PlayerObject* player, uint32 id) const
+{
+    if (id && id == factionId(player->getFaction().getAnsi()))
+    {
+        const Rank* r = rank(player->getFactionRank());
+        if (r && r->cap)
+        {
+            return static_cast<int32>(r->cap);
+        }
+    }
+    return mSettings.standingMax;
+}
+
 int32 FactionManager::_addStanding(PlayerObject* player, uint32 id, int32 points)
 {
     if (player->getFactionPointsByFactionId(id) == -10000)  // no row yet
@@ -309,9 +323,11 @@ int32 FactionManager::_addStanding(PlayerObject* player, uint32 id, int32 points
         player->getFactionList()->push_back(std::make_pair(id, 0));
     }
     const int32 before = standing(player, id);
-    if (mSettings.standingMax)
+    const int32 cap = _cap(player, id);
+    if (cap)
     {
-        points = std::max(std::min(before + points, std::max(mSettings.standingMax, before)), std::min(-mSettings.standingMax, before)) - before;
+        const int32 floor = mSettings.standingMax ? mSettings.standingMax : cap;
+        points = std::max(std::min(before + points, std::max(cap, before)), std::min(-floor, before)) - before;
     }
     if (points == 0)
     {

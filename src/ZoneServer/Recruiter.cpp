@@ -125,7 +125,7 @@ void Recruiter::filterConversationOptions(ConversationPage* page, std::vector<Co
     for (ConversationOption* option : page->mOptions)
     {
         const std::string key = option->mStfVariable.getAnsi();
-        if ((key == "option_go_declared" && status != common::kFactionCovert)
+        if ((key == "option_go_declared" && (status != common::kFactionCovert || pending == FactionManager::Pending_Overt))
                 || (key == "option_go_covert" && (status != common::kFactionOvert || pending == FactionManager::Pending_Covert))
                 // Military titles are for Special Forces (the 2004 guide, p. 166).
                 || (key == "option_promotion" && status != common::kFactionOvert)
@@ -164,10 +164,21 @@ uint32 Recruiter::handleConversationEvent(ActiveConversation* av, ConversationPa
         return Page_Welcome;
 
     case Event_GoOvert:
+        // Publish 13.1+: the client's confirm box and its 5 minutes.
+        if (gFactionManager->statusBoxes())
+        {
+            gFactionManager->askOvert(player);
+            return 0;
+        }
         gFactionManager->goOvert(player);
         return Page_GoDeclaredYes;
 
     case Event_GoCovert:
+        if (gFactionManager->statusBoxes())
+        {
+            gFactionManager->askCovert(player);
+            return 0;
+        }
         gFactionManager->requestCovert(player);
         av->setDI(gFactionManager->covertHours());
         return Page_GoCovertYes;

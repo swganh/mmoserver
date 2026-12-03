@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include <algorithm>
 #include <ctime>
+#include <cwctype>
 #include <memory>
 
 #include "Utils/logger.h"
@@ -42,6 +43,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "ZoneServer/CreatureObject.h"
 #include "ZoneServer/PlayerObject.h"
 #include "ZoneServer/SpatialIndexManager.h"
+#include "ZoneServer/UIManager.h"
+#include "ZoneServer/UIWindow.h"
 #include "ZoneServer/WorldManager.h"
 
 #include <cppconn/resultset.h>
@@ -60,20 +63,21 @@ std::wstring factionName(const std::string& faction)
 }
 }
 
-void FactionManager::Init(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
-                          float lossRatio, int32 standingMax)
+void FactionManager::Init(Database* database, const Settings& settings)
 {
     if (!mSingleton)
     {
-        mSingleton = new FactionManager(database, joinMinimum, resignHours, covertHours, pointsPerLevel, lossRatio, standingMax);
+        mSingleton = new FactionManager(database, settings);
     }
 }
 
-FactionManager::FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
-                               float lossRatio, int32 standingMax)
-    : mDatabase(database), mJoinMinimum(joinMinimum), mResignHours(resignHours), mCovertHours(covertHours),
-      mPointsPerLevel(pointsPerLevel), mLossRatio(lossRatio), mStandingMax(standingMax > 0 ? standingMax : 0), mLastProcess(0)
+FactionManager::FactionManager(Database* database, const Settings& settings)
+    : mDatabase(database), mSettings(settings), mLastProcess(0)
 {
+    if (mSettings.standingMax < 0)
+    {
+        mSettings.standingMax = 0;
+    }
     if (DatabaseResult* result = mDatabase->executeSynchSql(
             "SELECT `rank`, name, cost FROM %s.faction_ranks ORDER BY `rank`", mDatabase->galaxy()))
     {
@@ -91,10 +95,13 @@ FactionManager::FactionManager(Database* database, int32 joinMinimum, float resi
         }
         mDatabase->destroyResult(result);
     }
-    LOG(INFO) << "FactionManager: " << mRanks.size() << " ranks; join at " << mJoinMinimum << " standing, resigning "
-              << mResignHours << " h, back to covert " << mCovertHours << " h; "
-              << mPointsPerLevel << " standing a kill per level, " << mLossRatio << " times that lost; standing within "
-              << (mStandingMax ? "+/-" + std::to_string(mStandingMax) : std::string("no limit"));
+    LOG(INFO) << "FactionManager: " << mRanks.size() << " ranks; join at " << mSettings.joinMinimum << " standing, resigning "
+              << mSettings.resignHours << " h; "
+              << (mSettings.statusBoxes ? "status boxes, overt " + std::to_string(mSettings.overtSeconds) + " s, covert "
+                                          + std::to_string(mSettings.covertSeconds) + " s; "
+                                        : "back to covert " + std::to_string(mSettings.covertHours) + " h; ")
+              << mSettings.pointsPerLevel << " standing a kill per level, " << mSettings.lossRatio << " times that lost; standing within "
+              << (mSettings.standingMax ? "+/-" + std::to_string(mSettings.standingMax) : std::string("no limit"));
 }
 
 uint32 FactionManager::factionId(const std::string& faction)
@@ -110,7 +117,7 @@ int32 FactionManager::standing(PlayerObject* player, uint32 id)
 
 bool FactionManager::canJoin(PlayerObject* player, const std::string& faction)
 {
-    return standing(player, factionId(faction)) >= mJoinMinimum;
+    return standing(player, factionId(faction)) >= mSettings.joinMinimum;
 }
 
 void FactionManager::join(PlayerObject* player, const std::string& faction)
@@ -132,23 +139,77 @@ void FactionManager::goOvert(PlayerObject* player)
 
 void FactionManager::requestCovert(PlayerObject* player)
 {
-    if (mCovertHours <= 0.0f)
+    if (mSettings.covertHours <= 0.0f)
     {
         player->setFactionPending(Pending_None, 0);
         _setStatus(player, common::kFactionCovert, "covert_complete");
         return;
     }
-    _setPending(player, Pending_Covert, mCovertHours);
+    _setPending(player, Pending_Covert, mSettings.covertHours);
+}
+
+void FactionManager::askOvert(PlayerObject* player)
+{
+    gUIManager->createNewInputBox(this, "gcwStatusOvert", "@gcw:gcw_status_change", "@gcw:gcw_status_change_overt",
+                                  BStringVector(), player, SUI_IB_NODROPDOWN_OKCANCEL, SUI_Window_Faction_Overt_InputBox, 8);
+}
+
+void FactionManager::askCovert(PlayerObject* player)
+{
+    gUIManager->createNewInputBox(this, "gcwStatusCovert", "@gcw:gcw_status_change", "@gcw:gcw_status_change_covert",
+                                  BStringVector(), player, SUI_IB_NODROPDOWN_OKCANCEL, SUI_Window_Faction_Covert_InputBox, 8);
+}
+
+void FactionManager::handleUIEvent(uint32 action, int32 element, BString inputStr, UIWindow* window)
+{
+    PlayerObject* player = window ? window->getOwner() : NULL;
+    if (!player || !common::IsFactionMember(player->getFaction().getAnsi()))
+    {
+        return;
+    }
+    // OK with YES typed (any case) confirms; anything else cancels.
+    std::wstring typed = inputStr.getUnicode16();
+    for (wchar_t& c : typed)
+    {
+        c = static_cast<wchar_t>(towupper(c));
+    }
+    const bool confirmed = action == 0 && typed.find(L"YES") != std::wstring::npos && typed.size() <= 5;
+    const uint8 status = player->getFactionStatus();
+    if (!confirmed)
+    {
+        gMessageLib->SendSystemMessage(::common::OutOfBand("gcw", "abort_field_change"), player);
+        return;
+    }
+    if (window->getWindowType() == SUI_Window_Faction_Overt_InputBox && status == common::kFactionCovert)
+    {
+        if (mSettings.overtSeconds == 0)
+        {
+            goOvert(player);
+            return;
+        }
+        _setPendingSeconds(player, Pending_Overt, mSettings.overtSeconds);
+    }
+    else if (window->getWindowType() == SUI_Window_Faction_Covert_InputBox && status == common::kFactionOvert)
+    {
+        if (mSettings.covertSeconds == 0)
+        {
+            player->setFactionPending(Pending_None, 0);
+            _setStatus(player, common::kFactionCovert, "covert_complete");
+            return;
+        }
+        _setPendingSeconds(player, Pending_Covert, mSettings.covertSeconds);
+        gMessageLib->SendSystemMessage(::common::OutOfBand("gcw", "handle_go_covert"), player);
+    }
 }
 
 void FactionManager::requestResign(PlayerObject* player)
 {
-    if (mResignHours <= 0.0f)
+    if (mSettings.resignHours <= 0.0f)
     {
         _resign(player);
         return;
     }
-    _setPending(player, Pending_Resign, mResignHours);
+    _setPending(player, Pending_Resign, mSettings.resignHours);
 }
 
 void FactionManager::rescindResignation(PlayerObject* player)
@@ -185,7 +246,7 @@ const FactionManager::Rank* FactionManager::nextRank(PlayerObject* player) const
 bool FactionManager::canPromote(PlayerObject* player)
 {
     const Rank* next = nextRank(player);
-    return next && standing(player, factionId(player->getFaction().getAnsi())) - mJoinMinimum >= static_cast<int32>(next->cost);
+    return next && standing(player, factionId(player->getFaction().getAnsi())) - mSettings.joinMinimum >= static_cast<int32>(next->cost);
 }
 
 bool FactionManager::promote(PlayerObject* player)
@@ -212,12 +273,12 @@ void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc, float 
         return;
     }
     const std::string other = side == "imperial" ? "rebel" : "imperial";
-    int32 points = static_cast<int32>(std::max<uint16>(npc->getCL(), 1) * mPointsPerLevel * share + 0.5f);
+    int32 points = static_cast<int32>(std::max<uint16>(npc->getCL(), 1) * mSettings.pointsPerLevel * share + 0.5f);
     if (points <= 0)
     {
         return;
     }
-    const int32 penalty = static_cast<int32>(points * mLossRatio + 0.5f);
+    const int32 penalty = static_cast<int32>(points * mSettings.lossRatio + 0.5f);
     // The client's messages (string/en/base_player.stf); at the cap or
     // the floor, its "cannot gain/lose any more" instead.
     int32 gained = _addStanding(player, factionId(other), points);
@@ -237,9 +298,9 @@ int32 FactionManager::_addStanding(PlayerObject* player, uint32 id, int32 points
         player->getFactionList()->push_back(std::make_pair(id, 0));
     }
     const int32 before = standing(player, id);
-    if (mStandingMax)
+    if (mSettings.standingMax)
     {
-        points = std::max(std::min(before + points, std::max(mStandingMax, before)), std::min(-mStandingMax, before)) - before;
+        points = std::max(std::min(before + points, std::max(mSettings.standingMax, before)), std::min(-mSettings.standingMax, before)) - before;
     }
     if (points == 0)
     {
@@ -286,6 +347,10 @@ void FactionManager::applyDue(PlayerObject* player)
     {
         _setStatus(player, common::kFactionCovert, "covert_complete");
     }
+    else if (change == Pending_Overt && player->getFactionStatus() == common::kFactionCovert)
+    {
+        _setStatus(player, common::kFactionOvert, "overt_complete");
+    }
 }
 
 void FactionManager::_setStatus(PlayerObject* player, uint8 status, const char* message)
@@ -318,6 +383,12 @@ void FactionManager::_resign(PlayerObject* player)
 void FactionManager::_setPending(PlayerObject* player, uint8 change, float hours)
 {
     player->setFactionPending(change, static_cast<uint64>(std::time(NULL)) + static_cast<uint64>(hours * 3600.0f));
+    _save(player);
+}
+
+void FactionManager::_setPendingSeconds(PlayerObject* player, uint8 change, uint32 seconds)
+{
+    player->setFactionPending(change, static_cast<uint64>(std::time(NULL)) + seconds);
     _save(player);
 }
 

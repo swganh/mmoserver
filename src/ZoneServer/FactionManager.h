@@ -32,6 +32,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include <vector>
 
 #include "Utils/typedefs.h"
+#include "ZoneServer/UICallback.h"
 
 class CreatureObject;
 class Database;
@@ -44,11 +45,11 @@ class PlayerObject;
 // saved at once and shown to the player and those around them; the timed
 // ones (resigning, going back to covert) wait in
 // character_faction_status.pending_change until due.
-class FactionManager
+class FactionManager : public UICallback
 {
 public:
     // What a timed change does when due (character_faction_status.pending_change).
-    enum PendingChange { Pending_None = 0, Pending_Covert = 1, Pending_Resign = 2 };
+    enum PendingChange { Pending_None = 0, Pending_Covert = 1, Pending_Resign = 2, Pending_Overt = 3 };
 
     struct Rank
     {
@@ -57,26 +58,32 @@ public:
         uint32      cost;   // standing over the faction's minimum
     };
 
+    // The settings (the zone's config; docs/FACTIONS.md).
+    struct Settings
+    {
+        int32  joinMinimum;     // standing to join a side, and to stay
+        float  resignHours;     // resigning takes
+        float  covertHours;     // back to covert takes (no boxes)
+        float  pointsPerLevel;  // standing a kill gives, per level of the NPC
+        float  lossRatio;       // what the NPC's side takes, times the gain
+        int32  standingMax;     // the cap, and its negative the floor (0: none)
+        bool   statusBoxes;     // Publish 13.1+: the client's confirm boxes and timers
+        uint32 overtSeconds;    // with the boxes: to Special Forces
+        uint32 covertSeconds;   // with the boxes: back to Combatant
+    };
+
     static FactionManager* Instance() { return mSingleton; }
-    // joinMinimum: the standing a side needs to join it (and keep while a
-    // member); resignHours, covertHours: how long resigning and going back
-    // to covert take (general.cfg; reconstructed, docs/FACTIONS.md).
-    // pointsPerLevel: the standing a kill of a side's NPC gives with the
-    // other side (and takes from its own), per level of the NPC
-    // (reconstructed); lossRatio: what the NPC's own side takes, times the
-    // gain (the swganh wiki's 1.5). standingMax: the most standing a player
-    // can have with a side, and its negative the least (0: no limit).
-    static void Init(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
-                     float lossRatio, int32 standingMax);
+    static void Init(Database* database, const Settings& settings);
 
     // The faction table's id for "rebel" or "imperial", else 0.
     static uint32 factionId(const std::string& faction);
     // A player's standing with a faction (character_faction; 0 if none).
     int32 standing(PlayerObject* player, uint32 factionId);
 
-    int32 joinMinimum() const { return mJoinMinimum; }
-    uint32 resignHours() const { return hoursShown(mResignHours); }
-    uint32 covertHours() const { return hoursShown(mCovertHours); }
+    int32 joinMinimum() const { return mSettings.joinMinimum; }
+    bool statusBoxes() const { return mSettings.statusBoxes; }
+    uint32 resignHours() const { return hoursShown(mSettings.resignHours); }
+    uint32 covertHours() const { return hoursShown(mSettings.covertHours); }
 
     bool canJoin(PlayerObject* player, const std::string& faction);
     // Joins as a covert member, rank 0.
@@ -85,6 +92,11 @@ public:
     void goOvert(PlayerObject* player);
     // Covert after covertHours (at once when 0).
     void requestCovert(PlayerObject* player);
+    // Publish 13.1+: the client's confirm box (gcw.stf); typing YES starts
+    // the change (overtSeconds, covertSeconds), anything else cancels it.
+    void askOvert(PlayerObject* player);
+    void askCovert(PlayerObject* player);
+    void handleUIEvent(uint32 action, int32 element, BString inputStr = "", UIWindow* window = nullptr) override;
     // Resigned after resignHours (at once when 0); rescind cancels it.
     void requestResign(PlayerObject* player);
     void rescindResignation(PlayerObject* player);
@@ -112,8 +124,7 @@ public:
     void applyDue(PlayerObject* player);
 
 private:
-    FactionManager(Database* database, int32 joinMinimum, float resignHours, float covertHours, float pointsPerLevel,
-                   float lossRatio, int32 standingMax);
+    FactionManager(Database* database, const Settings& settings);
     // Adds points (negative takes), kept within the cap and floor; returns
     // the points actually added.
     int32 _addStanding(PlayerObject* player, uint32 factionId, int32 points);
@@ -123,6 +134,7 @@ private:
     void _setStatus(PlayerObject* player, uint8 status, const char* message);
     void _resign(PlayerObject* player);
     void _setPending(PlayerObject* player, uint8 change, float hours);
+    void _setPendingSeconds(PlayerObject* player, uint8 change, uint32 seconds);
     void _save(PlayerObject* player);
     // Tells the player and everyone around how they now stand.
     void _refresh(PlayerObject* player);
@@ -130,12 +142,7 @@ private:
     static FactionManager* mSingleton;
 
     Database*           mDatabase;
-    int32               mJoinMinimum;
-    float               mResignHours;
-    float               mCovertHours;
-    float               mPointsPerLevel;
-    float               mLossRatio;
-    int32               mStandingMax;
+    Settings            mSettings;
     std::vector<Rank>   mRanks;
     uint64              mLastProcess;
 };

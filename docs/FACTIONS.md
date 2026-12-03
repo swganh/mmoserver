@@ -62,7 +62,7 @@ and options are the client's `string/en/faction_recruiter.stf` keys:
 - a neutral may join, as a covert member at rank 0, if their standing with
   the side is at least the join minimum (`join_faction_denied` otherwise);
 - a member gets the member's greeting with their rank and the menu: go
-  overt (at once), go covert (after `factionCovertHours`), ask for a
+  overt, go covert (both through the client's confirm box, below), ask for a
   promotion (overt only: "Special Forces characters can purchase military
   titles", the 2004 guide, p. 166), resign (after `factionResignHours`) or
   rescind a resignation;
@@ -74,7 +74,7 @@ the other perks (p. 166), and a member must keep the 200 (*An Empire
 Divided*, p. 380). Each change is saved at
 once (`character_faction_status`, `character_attributes.faction_id`) and
 shown to the player and everyone around; a timed change waits in
-`pending_change` / `pending_at` and is applied when due (checked every 10
+`pending_change` (1 covert, 2 resign, 3 overt) / `pending_at` and is applied when due (checked every 10
 seconds, and when the player next talks to a recruiter).
 
 Settings (the zone's config, e.g. `general.cfg`):
@@ -92,6 +92,14 @@ factionCovertHours = 1
 # NPC Factions page: a CL 100 Rebel gives 100 Imperial, takes 150 Rebel).
 factionPointsPerLevel = 1
 factionLossRatio = 1.5
+# Publish 13.1 and after (the client's gcw.stf): going overt or covert at a
+# recruiter opens the client's confirm box ("Type YES in this box"); overt
+# then takes factionOvertSeconds, covert factionCovertSeconds, as the box
+# says. false: the pre-13.1 recruiter, overt at once and covert after
+# factionCovertHours.
+factionStatusBoxes = true
+factionOvertSeconds = 300
+factionCovertSeconds = 30
 # The most standing a player can have with a faction; its negative is the
 # least (0 = no limit). The swganh wiki's NPC Factions page: "a number
 # ranging from 5000 to -5000".
@@ -102,8 +110,8 @@ The resign and covert hours are reconstructed too.
 
 A cap of 5000 and a join minimum of 200 put Lieutenant (5000) and the ranks
 above it out of reach, unless the cap was different for the two sides or
-grew with rank; no source here says. Raise `factionStandingMax` (or set 0)
-for the whole ladder.
+grew with rank. Publish 13's notes say it did (below), with no amounts;
+raise `factionStandingMax` (or set 0) for the whole ladder.
 
 ## Faction standing from kills
 
@@ -142,6 +150,25 @@ INSERT INTO swganh.character_faction_status (character_id, faction_status, facti
   SELECT id, 1, 0 FROM swganh.characters WHERE firstname = 'Name'
   ON DUPLICATE KEY UPDATE faction_status = 1;
 ```
+
+## From the publish notes
+
+The swganh wiki's publish notes (`PublishList`):
+
+- Publish 13 (10 February 2005): smugglers buying faction points have no
+  artificial cap, "their actual point cap", and "rising in rank raises the
+  cap as normal": the cap on standing grows with rank. The client's
+  `rank.iff` has no cap column, so the amounts are still to find; until
+  then the flat `factionStandingMax`. Also the option to show the faction
+  rank over a character.
+- 13.1 (24 February 2005): TEFs redesigned; they "no longer make players
+  vulnerable to PvP without declaring faction". The planetary GCW tracking
+  begins.
+- Publish 14 (9 March 2005): perk costs follow the planet's GCW standing
+  (dearer where a side is losing); coverts may wear faction armour; base
+  changes.
+- 14.1 (24 March 2005): faction HQ terminals lose the donate-resource
+  option.
 
 ## From the guides, for later
 
@@ -182,8 +209,9 @@ INSERT INTO swganh.character_faction_status (character_id, faction_status, facti
   messages, so they are the client's era. Its command table (ours, 773
   commands, matches it) has `declareOvert` (the HQ one,
   `player_faction.stf`) and `gcwStatus`, but no `/pvp`. The boxes are
-  server-sent windows, so a server script opened them: the recruiter's or
-  an HQ's, still to find. `/gcwStatus` is built: it gives the client's
+  server-sent windows, so a server script opened them: the recruiter
+  opens them here (`factionStatusBoxes`); an HQ's (`declareOvert`) waits
+  for player bases. `/gcwStatus` is built: it gives the client's
   `gcw_status_info` (talk to a recruiter or read a newsnet terminal). The 30
   seconds can be had now with `factionCovertHours = 0.0083`.
 - **Other factions** (the wiki's *NPC Factions*; *An Empire Divided*,

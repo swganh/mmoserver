@@ -135,6 +135,7 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     ("factionStatusBoxes", boost::program_options::value<bool>()->default_value(true))
     ("factionOvertSeconds", boost::program_options::value<uint32>()->default_value(300))
     ("factionCovertSeconds", boost::program_options::value<uint32>()->default_value(30))
+    ("factionCloneOnLeave", boost::program_options::value<bool>()->default_value(true))
     ;
 
     // This is to retrieve the ZoneName
@@ -246,6 +247,7 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     factionSettings.statusBoxes = configuration_variables_map_["factionStatusBoxes"].as<bool>();
     factionSettings.overtSeconds = configuration_variables_map_["factionOvertSeconds"].as<uint32>();
     factionSettings.covertSeconds = configuration_variables_map_["factionCovertSeconds"].as<uint32>();
+    factionSettings.cloneOnLeave = configuration_variables_map_["factionCloneOnLeave"].as<bool>();
     FactionManager::Init(mDatabase, factionSettings);
     (void)ForageManager::Instance();
     (void)ScoutManager::Instance();

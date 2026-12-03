@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "PlayerObject.h"
+#include "FactionManager.h"
 
 #include <algorithm>
 #include "CombatManager.h"
@@ -1853,6 +1854,11 @@ void PlayerObject::clone(uint64 parentId, const glm::quat& dir, const glm::vec3&
     states.setPosture(CreaturePosture_Upright);
     states.setLocomotion(CreatureLocomotion_Standing);
     mHam.restoreMainPools();
+    // The civil war: a member clones on leave (docs/FACTIONS.md).
+    if (gFactionManager)
+    {
+        gFactionManager->cloned(this);
+    }
     gMessageLib->sendCurrentHitpointDeltasCreo6_Full(this);
 
     // Handle free deaths for newbies.

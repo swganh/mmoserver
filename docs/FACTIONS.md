@@ -100,6 +100,9 @@ factionLossRatio = 1.5
 factionStatusBoxes = true
 factionOvertSeconds = 300
 factionCovertSeconds = 30
+# Cloning puts a member on leave ("Upon cloning all players will be reset to
+# on-leave status", update notes, 25 February 2005).
+factionCloneOnLeave = true
 # The most standing a player can have with a faction; its negative is the
 # least (0 = no limit). The swganh wiki's NPC Factions page: "a number
 # ranging from 5000 to -5000".
@@ -161,6 +164,13 @@ The swganh wiki's publish notes (`PublishList`):
   `rank.iff` has no cap column, so the amounts are still to find; until
   then the flat `factionStandingMax`. Also the option to show the faction
   rank over a character.
+- 25 February 2005: "Upon cloning all players will be reset to on-leave
+  status" (built, `factionCloneOnLeave`). The client's older
+  `covert_respawn_*` strings (reset to combatant when cloning outside a
+  friendly facility) are the rule it replaced.
+- 26 February 2005: "Recruiters will be placed in all the stronghold
+  cities"; "Removed /declare command" (the field declare; the client's
+  command table has none), so status changes go through the recruiter.
 - 13.1 (24 February 2005): TEFs redesigned; they "no longer make players
   vulnerable to PvP without declaring faction". The planetary GCW tracking
   begins.

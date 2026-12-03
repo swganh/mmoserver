@@ -70,6 +70,7 @@ public:
         bool   statusBoxes;     // Publish 13.1+: the client's confirm boxes and timers
         uint32 overtSeconds;    // with the boxes: to Special Forces
         uint32 covertSeconds;   // with the boxes: back to Combatant
+        bool   cloneOnLeave;    // cloning puts a member on leave (25 February 2005)
     };
 
     static FactionManager* Instance() { return mSingleton; }
@@ -96,6 +97,8 @@ public:
     // the change (overtSeconds, covertSeconds), anything else cancels it.
     void askOvert(PlayerObject* player);
     void askCovert(PlayerObject* player);
+    // A player cloned: a member goes on leave (cloneOnLeave).
+    void cloned(PlayerObject* player);
     void handleUIEvent(uint32 action, int32 element, BString inputStr = "", UIWindow* window = nullptr) override;
     // Resigned after resignHours (at once when 0); rescind cancels it.
     void requestResign(PlayerObject* player);

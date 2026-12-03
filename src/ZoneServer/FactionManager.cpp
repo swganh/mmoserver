@@ -148,6 +148,17 @@ void FactionManager::requestCovert(PlayerObject* player)
     _setPending(player, Pending_Covert, mSettings.covertHours);
 }
 
+void FactionManager::cloned(PlayerObject* player)
+{
+    if (!mSettings.cloneOnLeave || !common::IsFactionMember(player->getFaction().getAnsi())
+            || player->getFactionStatus() == common::kFactionOnLeave)
+    {
+        return;
+    }
+    player->setFactionPending(Pending_None, 0);
+    _setStatus(player, common::kFactionOnLeave, "on_leave_complete");
+}
+
 void FactionManager::askOvert(PlayerObject* player)
 {
     gUIManager->createNewInputBox(this, "gcwStatusOvert", "@gcw:gcw_status_change", "@gcw:gcw_status_change_overt",

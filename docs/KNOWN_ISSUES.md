@@ -1798,6 +1798,19 @@ on land, but a creature walks in a straight line, through the pond between
 them. Fixed: the walk itself is tested too (`walkCrossesWater`, every 2 m);
 a creature already in water may walk straight out. To test: no creature
 wading into that pond on its own (one chasing a player still follows them).
+
+The real cause (Dec 2026): the server read the heightmaps wrong. Checked
+on Naboo's and Tatooine's files (`tools/heightmaps/water_map.py`): each
+point is a signed 16-bit height in tenths of a metre; one of 0 or more keeps
+its low 14 bits and marks water (lakes, rivers, swamps) with 0x4000; a
+negative one is below sea level (Naboo's seas; Tatooine's few dry
+hollows). The old water test took 0x8000, so only below-sea-level ground
+counted as water (the 17 million points) and no lake or swamp did; the
+height cache read a 0x4000 point as -1,636 m, so creatures in Naboo's
+swamps sank out of sight; the one-off height reads turned below-sea-level
+ground into +1,638 m. Fixed: `Heightmap::decodeHeight` and `decodeWater`
+(the sea counts as water on every planet but Tatooine). The old survey
+code (`ArtisanManager`, water resources) already took 0x4000 as water.
 ### 58. NPC camps crashed the zone at start — fixed
 
 Seen on the first start with migration 053 (Nov 2026): the Tatooine zone

@@ -2,8 +2,11 @@
 """Print the heightmap's ground height and water bit around a spot.
 
 The zone's heightmaps (data/heightmaps/<planet>.hmpw, docs/KNOWN_ISSUES.md #59)
-are 15361 x 15361 16-bit values, a metre apart, north row first; the low 15
-bits are the height in tenths of a metre, the top bit (0x8000) marks water.
+are 15361 x 15361 signed 16-bit heights in tenths of a metre, a metre
+apart, north row first. A height of 0 or more keeps its low 14 bits and
+marks water (lakes, rivers, swamps) with 0x4000; a negative one is below sea
+level, the sea on every planet but Tatooine (Heightmap::decodeHeight,
+decodeWater).
 This shows what the server believes about a place, e.g. a lair or creature
 seen in water:
 
@@ -29,8 +32,10 @@ def read(f, x, z):
     if not (0 <= xt < SIZE and 0 <= zt < SIZE):
         return None
     f.seek((zt * SIZE + xt) * 2)
-    (raw,) = struct.unpack("<H", f.read(2))
-    return (raw & 0x7FFF) / 10.0, bool(raw & 0x8000)
+    (value,) = struct.unpack("<h", f.read(2))
+    if value < 0:
+        return value / 10.0, "tatooine" not in path
+    return (value & 0x3FFF) / 10.0, bool(value & 0x4000)
 
 
 def main():

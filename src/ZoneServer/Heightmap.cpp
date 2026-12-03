@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Heightmap.h"
 
 #include <algorithm>
+#include <string>
 #include "ZoneServer/WorldManager.h"
 
 
@@ -40,6 +41,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 Heightmap::Heightmap(const char* planet_name, uint16 resolution)
     : mResolution(resolution)
 	, mHeightmapCache(nullptr)
+    , mSeaIsWater(std::string(planet_name) != "tatooine")
     , mCacheHeight(0)
     , mCacheWidth(0)
     , mCacheResoulutionDivider(3)
@@ -142,14 +144,8 @@ void Heightmap::fillInIterator(HeightResultMap::iterator it)
     }
 
     heightResult* heightRes = new heightResult;
-
-    if(height & 0x4000)//15th bit
-        heightRes->hasWater = true;
-    else
-        heightRes->hasWater = false;
-
-    height &= 0x7FFF;
-    heightRes->height = ((float)height)/10;
+    heightRes->hasWater = decodeWater(static_cast<uint16>(height), mSeaIsWater);
+    heightRes->height = decodeHeight(static_cast<uint16>(height));
 
     it->second = heightRes;
 }
@@ -402,29 +398,14 @@ bool Heightmap::setupCache(int16 cacheResoulutionDivider)
             xPos = 0;
             for (int i = 0; i < heightMapWidth; i += mCacheResoulutionDivider)
             {
-                if (heightMapRow[i] & 0x8000)
+                const uint16 raw = static_cast<uint16>(heightMapRow[i]);
+                if (decodeWater(raw, mSeaIsWater))
                 {
-                    // Counted, not logged one by one (the old test, 0x80000,
-                    // never matched a 16-bit height).
                     ++waterPoints;
                 }
-
-                // Let's do this the right way, shall we? Pretend that we have a 15 bits signed value...
-
-                // Remove the water bit.
-                uint16 unsignedFix = (heightMapRow[i] & 0x7FFF);
-
-                // Shift all bits to the left.
-                unsignedFix = unsignedFix << 1;
-
-                // Now make the data signed.
-                int16 signedFix = (int16)unsignedFix;
-
-                // Convert it to float.
-                float value = (float)(signedFix);
-
-                // Normalize data.
-                value = value/20;
+                // Tenths of a metre (decodeHeight).
+                const float value = decodeHeight(raw);
+                const int16 signedFix = static_cast<int16>(value * 10.0f + (value < 0 ? -0.5f : 0.5f));
 
                 // if ((x != 0) && (x != heightMapWidth - 1) && (z != 0) && (z != heightMapHeight - 1))
                 {
@@ -500,7 +481,7 @@ float Heightmap::getCachedHeight(float xPos, float zPos) const
         x = std::max<int32>(0, std::min<int32>(x, heightMapWidth - 1));
         z = std::max<int32>(0, std::min<int32>(z, heightMapHeight - 1));
 
-        yPos = (float)(mHeightmapCache[z/mCacheResoulutionDivider][x/mCacheResoulutionDivider])/20;
+        yPos = (float)(mHeightmapCache[z/mCacheResoulutionDivider][x/mCacheResoulutionDivider])/10;
     }
     return yPos;
 }
@@ -524,8 +505,18 @@ float Heightmap::getHeight(float x, float y)
         DLOG(WARNING) << "Heightmap::ERROR: Unable to read height!";
         return FLT_MIN;
     }
-    height &= 0x7FFF;
-    return ((float)height)/10;
+    return decodeHeight(static_cast<uint16>(height));
+}
+
+float Heightmap::decodeHeight(uint16 raw)
+{
+    const int16 value = static_cast<int16>(raw);
+    return static_cast<float>(value < 0 ? value : (value & 0x3FFF)) / 10.0f;
+}
+
+bool Heightmap::decodeWater(uint16 raw, bool seaIsWater)
+{
+    return static_cast<int16>(raw) < 0 ? seaIsWater : (raw & 0x4000) != 0;
 }
 
 bool Heightmap::isWater(float x, float y)
@@ -545,7 +536,7 @@ bool Heightmap::isWater(float x, float y)
     {
         return false;
     }
-    return (raw & 0x8000) != 0;
+    return decodeWater(raw, mSeaIsWater);
 }
 
 //=============================================================================

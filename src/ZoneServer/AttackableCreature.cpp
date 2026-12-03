@@ -1487,6 +1487,30 @@ void AttackableCreature::setupStalking(uint64 updatePeriodTime)
 //	Setup a new roaming sequence.
 //
 
+namespace {
+// Whether the straight walk from one spot to another crosses water (the
+// heightmap's water bit, sampled every 2 m): a creature walks in a line, so
+// two spots on land can have a pond between them (KNOWN_ISSUES #59).
+bool walkCrossesWater(const glm::vec3& from, const glm::vec3& to)
+{
+    if (!gHeightmap)
+    {
+        return false;
+    }
+    const float length = glm::distance(glm::vec2(from.x, from.z), glm::vec2(to.x, to.z));
+    const uint32 samples = static_cast<uint32>(length / 2.0f) + 1;
+    for (uint32 i = 1; i <= samples; ++i)
+    {
+        const float t = static_cast<float>(i) / static_cast<float>(samples);
+        if (gHeightmap->isWater(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+}
+
 void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
 {
     //We can't setup roaming on the tutorial! (NO HEIGHTMAP!)
@@ -1513,7 +1537,10 @@ void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
 
         // Not into water on the way home either (KNOWN_ISSUES #59); home
         // itself was checked when the creature spawned.
-        for (uint32 tries = 0; gHeightmap && gHeightmap->isWater(destination.x, destination.z); tries++)
+        // A creature already in water (it chased someone in) just heads home.
+        const bool inWater = gHeightmap && gHeightmap->isWater(mPosition.x, mPosition.z);
+        for (uint32 tries = 0; gHeightmap && (gHeightmap->isWater(destination.x, destination.z)
+                || (!inWater && walkCrossesWater(mPosition, destination))); tries++)
         {
             if (tries >= 100)
             {
@@ -1533,8 +1560,11 @@ void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
         // Not into water (KNOWN_ISSUES #59): a lair on a shore sent its
         // creatures wandering into the lake.
         uint32 sentinel = 0;
+        // Nor across it on the way, unless already in it (then out to land).
+        const bool inWater = gHeightmap && gHeightmap->isWater(mPosition.x, mPosition.z);
         while (glm::distance(homePosition, destination2) > getRoamingDistanceMax()
-                || (gHeightmap && gHeightmap->isWater(destination.x, destination.z)))
+                || (gHeightmap && gHeightmap->isWater(destination.x, destination.z))
+                || (!inWater && walkCrossesWater(mPosition, destination)))
         {
             destination = getRandomPosition(mPosition, 2*maxRangeX, 2*maxRangeZ);
             destination2.x = destination.x;

@@ -1790,6 +1790,14 @@ another spot when it lands in water. The cache's own water test checked
 and logs "Heightmap: N cached points under water" at start. If N is 0 the
 heightmap files have no water bit and lairs can still land in water. To
 test: no lair or camp in Corellia's lakes.
+
+Seen again on Naboo (Dec 2026, about 5050, -6040): gnorts and large chubas
+in a pond (the chubas, small, out of sight under the water), with the
+heightmap's water in (17 million points). Their wander and home spots were
+on land, but a creature walks in a straight line, through the pond between
+them. Fixed: the walk itself is tested too (`walkCrossesWater`, every 2 m);
+a creature already in water may walk straight out. To test: no creature
+wading into that pond on its own (one chasing a player still follows them).
 ### 58. NPC camps crashed the zone at start — fixed
 
 Seen on the first start with migration 053 (Nov 2026): the Tatooine zone

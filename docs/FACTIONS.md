@@ -163,11 +163,7 @@ The swganh wiki's publish notes (`PublishList`):
   artificial cap, "their actual point cap", and "rising in rank raises the
   cap as normal": the cap on standing grows with rank. The client's
   `datatables/faction` holds only `rank.iff`, with no cap column: the caps
-  were the server's. `faction_ranks.standing_cap` (migration 102) holds
-  them, RECONSTRUCTED: 5000, or the next promotion's cost plus 200 where
-  that is more (Second Lieutenant 5200 up to 7700 at the top), so every
-  rank can be reached. A server tunes them there; 0 uses
-  `factionStandingMax`. Also the option to show the faction
+  were the server's. The rule is in the notes of 12 August 2003 (below). Also the option to show the faction
   rank over a character.
 - 25 February 2005: "Upon cloning all players will be reset to on-leave
   status" (built, `factionCloneOnLeave`). The client's older
@@ -184,6 +180,33 @@ The swganh wiki's publish notes (`PublishList`):
   changes.
 - 14.1 (24 March 2005): faction HQ terminals lose the donate-resource
   option.
+
+## From the retail patch history
+
+The retail patch notes up to December 2004, as collected in "SWG Retail
+Complete Patch History" (eqsanctum.com, topic 322; copies of SOE's notes):
+
+- 12 August 2003: "Faction point caps are now variable for your aligned
+  faction. The amount of faction you can have is equal to the cost to reach
+  your current rank times 10.1. This means at the rank of Colonel, which
+  costs 6000 faction to achieve, you can have up to 66,000 faction points
+  stored up." Built: `faction_ranks.standing_cap` (migration 103) is the
+  rank's cost times 10.1 (Colonel 60,600; the note's 66,000 is 11 times),
+  but never under 5000 (RECONSTRUCTED: recruit's 10 times 10.1 is under the
+  200 a member keeps). A server tunes it there; 0 uses `factionStandingMax`.
+  The same notes: the side winning the GCW gets 15% more experience, the
+  losing side 30% off faction perks; static factional dungeons and the
+  player HQs count towards control; attacking a factioned player gives a
+  faction enemy flag.
+- 31 October 2003: "Temporary enemy flags now only last 5 minutes"; a
+  player with one may not enter player structures other than factional
+  bases.
+- 8 October 2003 (Publish 3): `/delegateFactionPoints`, its "conversion
+  ratio is based on the delegating players rank" (`rank.iff`'s delegate
+  ratios); recruiters warn that resigning loses factional items; faction
+  missions from HQ terminals give 5% more faction points.
+- Publish 11.2 (16 November 2004): "Overt players are now only forced
+  covert when cloning" (then on leave, 25 February 2005, above).
 
 ## From the guides, for later
 

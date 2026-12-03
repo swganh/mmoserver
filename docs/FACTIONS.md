@@ -179,9 +179,12 @@ INSERT INTO swganh.character_faction_status (character_id, faction_status, facti
   player-placed faction HQ, taking 5 minutes; going covert in 30 seconds;
   and no becoming a combatant in the field ("Go talk to a faction
   recruiter"). The Publish 14 client has `string/en/gcw.stf` with these
-  messages, so they are the client's era. Our command table has
-  `declareOvert` (the HQ one, `player_faction.stf`) but no `/pvp`; how a
-  player reached the 5-minute and 30-second boxes is still to find. The 30
+  messages, so they are the client's era. Its command table (ours, 773
+  commands, matches it) has `declareOvert` (the HQ one,
+  `player_faction.stf`) and `gcwStatus`, but no `/pvp`. The boxes are
+  server-sent windows, so a server script opened them: the recruiter's or
+  an HQ's, still to find. `/gcwStatus` is built: it gives the client's
+  `gcw_status_info` (talk to a recruiter or read a newsnet terminal). The 30
   seconds can be had now with `factionCovertHours = 0.0083`.
 - **Other factions** (the wiki's *NPC Factions*; *An Empire Divided*,
   p. 382): every NPC faction (CorSec, the Nightsisters, thugs...) has a

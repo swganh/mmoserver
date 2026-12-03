@@ -291,16 +291,32 @@ void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc, float 
         return;
     }
     const int32 penalty = static_cast<int32>(points * mSettings.lossRatio + 0.5f);
+    adjustStanding(player, other, points);
+    adjustStanding(player, side, -penalty);
+}
+
+int32 FactionManager::adjustStanding(PlayerObject* player, const std::string& faction, int32 points)
+{
+    if (!player || points == 0)
+    {
+        return 0;
+    }
     // The client's messages (string/en/base_player.stf); at the cap or
     // the floor, its "cannot gain/lose any more" instead.
-    int32 gained = _addStanding(player, factionId(other), points);
-    gMessageLib->SendSystemMessage(gained > 0
-        ? ::common::OutOfBand("base_player", "prose_award_faction", L"", L"", factionName(other), gained)
-        : ::common::OutOfBand("base_player", "prose_max_faction", L"", L"", factionName(other)), player);
-    int32 lost = -_addStanding(player, factionId(side), -penalty);
-    gMessageLib->SendSystemMessage(lost > 0
-        ? ::common::OutOfBand("base_player", "prose_lose_faction", L"", L"", factionName(side), lost)
-        : ::common::OutOfBand("base_player", "prose_min_faction", L"", L"", factionName(side)), player);
+    const int32 done = _addStanding(player, factionId(faction), points);
+    if (points > 0)
+    {
+        gMessageLib->SendSystemMessage(done > 0
+            ? ::common::OutOfBand("base_player", "prose_award_faction", L"", L"", factionName(faction), done)
+            : ::common::OutOfBand("base_player", "prose_max_faction", L"", L"", factionName(faction)), player);
+    }
+    else
+    {
+        gMessageLib->SendSystemMessage(done < 0
+            ? ::common::OutOfBand("base_player", "prose_lose_faction", L"", L"", factionName(faction), -done)
+            : ::common::OutOfBand("base_player", "prose_min_faction", L"", L"", factionName(faction)), player);
+    }
+    return done;
 }
 
 int32 FactionManager::_cap(PlayerObject* player, uint32 id) const

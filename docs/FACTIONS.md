@@ -141,6 +141,13 @@ Rebellion" (*An Empire Divided*, p. 380). Until they come, a neutral
 reaches 200 by killing the other side's NPCs, or a test server sets
 `factionJoinMinimum = 0`.
 
+## Testing with the frog
+
+The frog's "Currently testing" menu starts with faction standing entries:
+Rebel or Imperial +100, +1000 and -100, and both back to 0. They go through
+the same rules as a kill (the caps and the floor) and show the client's
+messages.
+
 ## Setting a side by hand
 
 A character's side can also be set in the database; it is read when the

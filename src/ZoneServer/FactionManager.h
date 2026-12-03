@@ -120,6 +120,10 @@ public:
     // standing with the other side, and lossRatio times it less with the
     // NPC's own (the swganh wiki, NPC Factions).
     void awardKill(PlayerObject* player, CreatureObject* npc, float share);
+    // Adds (or with negative points takes) standing with "rebel" or
+    // "imperial", within the cap and floor, with the client's messages;
+    // returns the points actually added (the kills, the frog).
+    int32 adjustStanding(PlayerObject* player, const std::string& faction, int32 points);
 
     // Applies timed changes that are due, for the players in the zone
     // (from the world's 1 s update; works every 10 s).

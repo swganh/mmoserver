@@ -15,9 +15,10 @@ style, which is a modified copy of prosilver.
 1. Upload the `rebellion` folder to `public_html/forum/styles/`, so you
    have `forum/styles/rebellion/style.cfg`.
 2. ACP → **Customise** → **Styles** → **Install Styles**: install
-   *SWG Rebellion*.
+   *SWG Rebellion Dark*. (The old style is already called "SWG Rebellion",
+   and phpBB needs style names to be unique.)
 3. ACP → **General** → **Board settings**: set **Default style** to
-   SWG Rebellion, and **Override user style** to Yes so everyone gets it.
+   SWG Rebellion Dark, and **Override user style** to Yes so everyone gets it.
 4. ACP → **General** → **Purge the cache** (Run now), then reload the forum.
 
 Keep the old `swg_rebellion` style installed until you're happy; switching

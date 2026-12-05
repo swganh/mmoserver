@@ -68,6 +68,7 @@ def create_app(config_path=None, overrides=None):
             "is_admin": permissions.is_admin,
             "site_name": app.config["SITE_NAME"],
             "registration_open": app.config["REGISTRATION_OPEN"],
+            "home_url": app.config["HOME_URL"],
         }
 
     for code, title in ((400, "Bad request"), (403, "Not allowed"), (404, "Not found")):
@@ -79,6 +80,9 @@ def create_app(config_path=None, overrides=None):
     app.register_blueprint(account.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(status.bp)
+
+    # Browsers ask for /favicon.ico whatever the page says.
+    app.add_url_rule("/favicon.ico", "favicon", lambda: app.send_static_file("favicon.ico"))
 
     from . import cli
 

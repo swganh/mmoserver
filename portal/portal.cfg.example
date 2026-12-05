@@ -7,6 +7,9 @@
 site_name = MMOServer Portal
 # The address players reach the portal at, used in password reset links.
 base_url = http://127.0.0.1:8080
+# The community's main site (e.g. a landing page), linked from the header
+# and footer. Empty: no link.
+home_url =
 # Signs session cookies. install.sh generates one; keep it secret.
 secret_key =
 # open: anyone can create a game account here. closed: only staff can.

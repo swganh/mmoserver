@@ -21,6 +21,13 @@ login.swg-rebellion.com    → game VM: the address in testers' client login con
   instead.
 - Sign in opens the portal itself (same tab), not a frame: see below.
 
+## The forum and the portal
+
+- `forum-style/` is a matching phpBB style for the forum; its README says
+  how to install it.
+- The portal (`portal/`) has the same look. Set `home_url =
+  https://swg-rebellion.com` in `portal.cfg` for a Home link back here.
+
 ## Settings
 
 Everything to change is in `assets/js/config.js`: the status address, the
@@ -31,8 +38,9 @@ session's time), and how often to check.
 
 1. Back up what's in `public_html` now (the old portal page is probably
    `index.php` or `index.html`). Leave `forum/` and `tracker/` alone.
-2. Upload the contents of this folder (`index.html` and `assets/`) to
-   `public_html`, with File Manager or FTP. Don't upload `README.md`.
+2. Upload `index.html`, `favicon.ico`, `apple-touch-icon.png` and
+   `assets/` to `public_html` (not `forum-style/`: see its README), with
+   File Manager or FTP. Don't upload `README.md`.
 3. If an old `index.php` is still there, rename it (e.g. `index-old.php`):
    some hosts serve `index.php` before `index.html`.
 4. Open https://swg-rebellion.com and check it says Offline (until the

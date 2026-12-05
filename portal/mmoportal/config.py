@@ -32,6 +32,7 @@ def load(path=None):
     return {
         "SITE_NAME": p.get("site_name", "MMOServer Portal"),
         "BASE_URL": p.get("base_url", "http://127.0.0.1:8080").rstrip("/"),
+        "HOME_URL": p.get("home_url", "").strip(),
         "SECRET_KEY": p.get("secret_key", ""),
         "REGISTRATION_OPEN": p.get("registration", "closed").strip().lower() == "open",
         "SESSION_COOKIE_SECURE": _bool(p.get("secure_cookies", "false")),
@@ -65,5 +66,7 @@ def validate(config):
     for key in ("GAME_DB", "PORTAL_DB"):
         if not _IDENTIFIER.match(config.get(key, "")):
             raise ConfigError(f"{key.lower()} must be letters, digits and underscores")
+    if config.get("HOME_URL") and not config["HOME_URL"].startswith(("https://", "http://")):
+        raise ConfigError("home_url must start with https:// (or http://)")
     if config.get("SMTP_SECURITY") not in ("none", "starttls", "ssl"):
         raise ConfigError("mail security must be none, starttls or ssl")

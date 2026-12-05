@@ -73,11 +73,12 @@ def create_app(config_path=None, overrides=None):
     for code, title in ((400, "Bad request"), (403, "Not allowed"), (404, "Not found")):
         app.register_error_handler(code, _error_page(code, title))
 
-    from .views import account, admin, auth
+    from .views import account, admin, auth, status
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(account.bp)
     app.register_blueprint(admin.bp)
+    app.register_blueprint(status.bp)
 
     from . import cli
 

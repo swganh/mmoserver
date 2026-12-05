@@ -27,6 +27,7 @@ def load(path=None):
     p = parser["portal"] if parser.has_section("portal") else {}
     d = parser["database"] if parser.has_section("database") else {}
     m = parser["mail"] if parser.has_section("mail") else {}
+    st = parser["status"] if parser.has_section("status") else {}
 
     return {
         "SITE_NAME": p.get("site_name", "MMOServer Portal"),
@@ -49,6 +50,10 @@ def load(path=None):
         "SMTP_USER": m.get("user", ""),
         "SMTP_PASSWORD": m.get("password", ""),
         "MAIL_FROM": m.get("from_address", "portal@example.com"),
+        "STATUS_GALAXY_ID": int(st.get("galaxy_id", "2")),
+        "STATUS_ALLOW_ORIGINS": [o.strip().rstrip("/") for o in st.get("allow_origin", "").split(",") if o.strip()],
+        "STATUS_CACHE_SECONDS": int(st.get("cache_seconds", "15")),
+        "SERVER_RUN_DIR": st.get("server_run_dir", "").strip(),
     }
 
 

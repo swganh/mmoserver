@@ -13,6 +13,14 @@ with a client), or **fixed**.
 
 ## Connection and stability
 
+### 66. NPCs attack through walls (no line of sight) — open, needs collision data
+
+Seen Dec 2026 at Bestine: a garrison dark trooper shot a player through a
+building. The server knows no walls: a creature attacks whoever is within
+its weapon's reach. Line of sight needs the buildings' collision meshes
+(the client's .pob/.flr files, `data/navigation`), the same data as
+pathfinding; it comes with that.
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

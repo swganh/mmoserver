@@ -33,6 +33,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Common/FactionRules.h"
 #include "CreatureEnums.h"
 #include "CreatureObject.h"
+#include "NPCObject.h"
+#include "NPC_Enums.h"
 #include "PlayerObject.h"
 
 // The civil war's rules (Common/FactionRules.h) applied to creatures and
@@ -64,6 +66,13 @@ inline bool playersMayFight(PlayerObject* a, PlayerObject* b)
 inline uint32 pvpStatusSeenBy(CreatureObject* creature, CreatureObject* viewer)
 {
     uint32 status = creature->getPvPStatus();
+    // Only one that can fight shows as an enemy: a side's recruiters and
+    // other townsfolk can't, so they stay as they are.
+    NPCObject* npc = dynamic_cast<NPCObject*>(creature);
+    if (npc && npc->getNpcFamily() != NpcFamily_AttackableCreatures)
+    {
+        return status;
+    }
     if (areFactionEnemies(creature, viewer))
     {
         status |= CreaturePvPStatus_Attackable | CreaturePvPStatus_Aggressive | CreaturePvPStatus_Enemy;

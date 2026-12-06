@@ -38,7 +38,10 @@ A CSR account's characters show GOD MODE: `/setGodMode 0` turns it off
 on again, and `/setGodMode` alone says the current level. In god mode you
 take no damage and NPCs leave you alone unless you attack them. The admin
 commands (`/kill` ...) need the account's in-game CSR flag (the portal's
-CSR setting, not its staff permissions) and a fresh login.
+CSR setting, not its staff permissions), a fresh login, and the client's
+admin switch in its `.cfg` (`[ClientGame] 0fd345d9=true`, which also shows
+object IDs in names): without it the client answers "No such mood or chat
+type" to every admin command.
 
 ## What to test
 

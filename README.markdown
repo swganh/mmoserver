@@ -182,6 +182,12 @@ created by `setup.sh add-account`:
     loginServerAddress0=192.168.1.10
     loginServerPort0=44990
 
+Staff (CSR) clients: the client's own admin switch in the same `.cfg`
+(`[ClientGame]`, the `0fd345d9=true` line used with SWG emulator
+clients) also shows object IDs in names, and the client refuses admin
+commands without it ("No such mood or chat type: kill") even on a CSR
+account. Keep it in staff clients' setup; testers' clients don't need it.
+
 If the client gets no response, run `sudo tcpdump -ni any udp port 44990`
 on the server while logging in. No packets means a network problem between
 the machines; packets arriving with no reply usually means the firewall.

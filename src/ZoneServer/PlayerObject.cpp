@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "PlayerObject.h"
 #include "FactionManager.h"
+#include "Common/FactionRules.h"
 
 #include <algorithm>
 #include "CombatManager.h"
@@ -2059,6 +2060,18 @@ Object* PlayerObject::getHealingTarget(PlayerObject* Player) const
         //check duel
         if (Player->checkDuelList(PlayerTarget))
             return Player;
+        // "Medics and Doctors of one faction cannot heal members of the
+        // opposing faction" (An Empire Divided, p. 380); one on leave is
+        // not known as a member (the 2004 guide, p. 167).
+        const std::string side = Player->getFaction().getAnsi();
+        const std::string targetSide = PlayerTarget->getFaction().getAnsi();
+        if (common::IsFactionMember(side) && common::IsFactionMember(targetSide) && side != targetSide
+                && Player->getFactionStatus() != common::kFactionOnLeave
+                && PlayerTarget->getFactionStatus() != common::kFactionOnLeave)
+        {
+            gMessageLib->SendSystemMessage(::common::OutOfBand("healing", "pvp_no_help"), Player);
+            return Player;
+        }
         //check pvp status
         if(Player->getPvPStatus() != PlayerTarget->getPvPStatus())
         {

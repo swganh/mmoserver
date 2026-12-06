@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "CombatManager.h"
+#include "Faction.h"
 #include "LairObject.h"
 
 #include "AttackableCreature.h"
@@ -218,12 +219,11 @@ bool CombatManager::_verifyCombatState(CreatureObject* attacker, uint64 defender
 			return false;
 		}
 
-		// if our target is a player, he must be dueling us or both need to be overt(TODO)
+		// A player target: a duel, or both Special Forces on opposing sides.
 		if (PlayerObject* defenderPlayer = dynamic_cast<PlayerObject*>(defender))
 		{
 			// also return, if our target is incapacitated or dead
-			if(!playerAttacker->checkDuelList(defenderPlayer) || !defenderPlayer->checkDuelList(playerAttacker)
-			|| defenderPlayer == playerAttacker)
+			if(!playersMayFight(playerAttacker, defenderPlayer))
 			{
 				return(false);
 			}
@@ -665,7 +665,7 @@ bool CombatManager::handleBrawlerMove(PlayerObject* attacker, uint64 targetId, O
         // (_verifyCombatState): a live, attackable creature or a duel opponent.
         PlayerObject* targetPlayer = dynamic_cast<PlayerObject*>(target);
         bool eligible = target && target != attacker && !target->isDead() && !target->isIncapacitated()
-            && (targetPlayer ? (attacker->checkDuelList(targetPlayer) && targetPlayer->checkDuelList(attacker))
+            && (targetPlayer ? playersMayFight(attacker, targetPlayer)
                              : (target->getPvPStatus() & CreaturePvPStatus_Attackable) != 0);
         if (!eligible)
         {
@@ -1097,7 +1097,7 @@ bool CombatManager::_canFight(CreatureObject* attacker, CreatureObject* target)
     if (PlayerObject* targetPlayer = dynamic_cast<PlayerObject*>(target))
     {
         PlayerObject* playerAttacker = dynamic_cast<PlayerObject*>(attacker);
-        return playerAttacker && playerAttacker->checkDuelList(targetPlayer) && targetPlayer->checkDuelList(playerAttacker);
+        return playersMayFight(playerAttacker, targetPlayer);
     }
     return (target->getPvPStatus() & CreaturePvPStatus_Attackable) != 0;
 }

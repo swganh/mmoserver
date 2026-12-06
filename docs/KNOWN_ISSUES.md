@@ -1772,7 +1772,7 @@ paired by position (the book's XP by level confirms it), and corrected in
 23 creatures (Dathomir 15, Endor 6, Tatooine 2) and their lairs' XP. The
 other pages have one table each and were not affected.
 
-### 59. Lairs are placed in water — fixed, to test
+### 59. Lairs are placed in water — fixed
 
 Seen on Corellia (Nov 2026): a vynock lair and its vynocks in a lake. A
 random lair's spot is tested against the city bands and the no-build

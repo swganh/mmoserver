@@ -297,7 +297,10 @@ calculator.
   the ConnectionServer bound to localhost, or an admin message type on the
   existing cluster protocol relayed by a portal backend.
 - **QA helpers**: issue reports from in game (with position and
-  character), test-character presets, and server metrics (below).
+  character), test-character presets, and server metrics (below). Raised
+  Dec 2026 for public testing: the client has its own bug report window,
+  whose reports the server could store for the portal to list (a bug list
+  testers and staff can read and close, tied to `docs/KNOWN_ISSUES.md`).
 - **Terminal configuration**: a page to choose which terminals are placed
   and what they offer (for example the character builder terminals, with
   options added as features are tested).

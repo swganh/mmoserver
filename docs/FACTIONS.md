@@ -34,6 +34,15 @@ The character sheet shows the status (its faction state field).
   and its covert and overt players, never one on leave;
 - two players fight only when both are overt.
 
+Combat follows them (`playersMayFight`, `src/ZoneServer/Faction.h`): a
+player may attack another player in a duel, or when both are Special Forces
+of opposing sides, and may then deal the death blow. Medics and doctors
+cannot heal a member of the other side ("Medics and Doctors of one faction
+cannot heal members of the opposing faction", *An Empire Divided*, p. 380;
+`healing:pvp_no_help`), one on leave excepted. Since Publish 13.1 a TEF
+"no longer make[s] players vulnerable to PvP without declaring faction",
+so a covert or on-leave player can't be attacked by a player.
+
 What a player sees follows the same rules: an enemy of their side (an
 Imperial NPC to a covert Rebel, an overt Rebel to an overt Imperial) shows
 as attackable, aggressive, with a red name (`pvpStatusSeenBy`,

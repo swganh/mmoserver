@@ -50,6 +50,14 @@ inline bool areFactionEnemies(CreatureObject* a, CreatureObject* b)
     return a && b && common::AreFactionEnemies(factionSideOf(a), factionSideOf(b));
 }
 
+// Whether two players may fight: a duel both agreed to, or the civil war
+// (both Special Forces, on opposing sides; docs/FACTIONS.md).
+inline bool playersMayFight(PlayerObject* a, PlayerObject* b)
+{
+    return a && b && a != b
+        && ((a->checkDuelList(b) && b->checkDuelList(a)) || areFactionEnemies(a, b));
+}
+
 // What a viewer sees of a creature's PvP status: its own flags, and an
 // enemy of the viewer's side shows as one (attackable, aggressive, a red
 // name).

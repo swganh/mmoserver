@@ -13,6 +13,20 @@ with a client), or **fixed**.
 
 ## Connection and stability
 
+### 64. Tatooine crashed after a posture change (MessageFactory) — fixed, to test
+
+Seen Dec 2026: right after a radial use (`object_used menu_id=20`), the
+zone crashed in `MessageFactory::_processGarbageCollection` (a session
+pointer that was text), called from `PlayerObject::handlePostureUpdate` on
+the event dispatcher's thread. `ZoneServer::Process` started each tick of
+`gEventDispatcher` without waiting, so the tick's handlers (posture,
+locomotion, surveying, sampling, the peace delay) sent messages on the
+dispatcher's thread while the main loop did the same, and the
+MessageFactory is not thread-safe. Fixed: the main loop waits for the tick
+(and for a command's post-command event), so the handlers run while it is
+paused. To test: sit, stand, kneel and lie down often, survey and sample;
+no crash.
+
 ### 1. Client disconnects 20-30 seconds after entering the tutorial — not seen since #10 was fixed
 
 After loading into the tutorial and standing idle, the client is

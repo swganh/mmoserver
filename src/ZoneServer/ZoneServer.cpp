@@ -355,7 +355,12 @@ void ZoneServer::Process(void)
     gWorldManager->Process();
     gScriptEngine->process();
     mMessageDispatch->Process();
-    gEventDispatcher.Tick(current_timestep);
+    // Wait for the tick: its events' handlers (posture, locomotion,
+    // surveying, ...) run on the dispatcher's thread and send messages, and
+    // the MessageFactory is the main loop's alone. Running them alongside
+    // the main loop corrupted it (a crash in its garbage collection after a
+    // posture change, Dec 2026).
+    gEventDispatcher.Tick(current_timestep).wait();
 
     event_dispatcher_->tick(0);
 

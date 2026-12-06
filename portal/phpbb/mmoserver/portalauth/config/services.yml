@@ -1,0 +1,37 @@
+services:
+    mmoserver.portalauth.portal_client:
+        class: mmoserver\portalauth\service\portal_client
+        arguments:
+            - '@config'
+
+    mmoserver.portalauth.accounts:
+        class: mmoserver\portalauth\service\accounts
+        arguments:
+            - '@dbal.conn'
+            - '%core.table_prefix%'
+
+    # phpBB finds sign-in methods by this name: auth_method = mmoserver.
+    auth.provider.mmoserver:
+        class: mmoserver\portalauth\auth\provider\mmoserver
+        arguments:
+            - '@config'
+            - '@language'
+            - '@passwords.manager'
+            - '@request'
+            - '@user'
+            - '@auth.provider.db'
+            - '@mmoserver.portalauth.portal_client'
+            - '@mmoserver.portalauth.accounts'
+        tags:
+            - { name: auth.provider }
+
+    mmoserver.portalauth.listener:
+        class: mmoserver\portalauth\event\listener
+        arguments:
+            - '@config'
+            - '@language'
+            - '@template'
+            - '@user'
+            - '@mmoserver.portalauth.accounts'
+        tags:
+            - { name: event.listener }

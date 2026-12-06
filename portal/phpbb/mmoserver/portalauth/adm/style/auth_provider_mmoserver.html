@@ -1,0 +1,11 @@
+<fieldset id="auth_mmoserver_settings">
+	<legend>{{ lang('MMOSERVER_SETTINGS') }}</legend>
+	<dl>
+		<dt><label for="mmoserver_portal_url">{{ lang('MMOSERVER_PORTAL_URL') ~ lang('COLON') }}</label><br /><span>{{ lang('MMOSERVER_PORTAL_URL_EXPLAIN') }}</span></dt>
+		<dd><input type="url" id="mmoserver_portal_url" size="40" name="config[mmoserver_portal_url]" value="{{ AUTH_MMOSERVER_PORTAL_URL }}" placeholder="https://portal.example.com" /></dd>
+	</dl>
+	<dl>
+		<dt><label for="mmoserver_shared_secret">{{ lang('MMOSERVER_SHARED_SECRET') ~ lang('COLON') }}</label><br /><span>{{ lang('MMOSERVER_SHARED_SECRET_EXPLAIN') }}</span></dt>
+		<dd><input type="password" id="mmoserver_shared_secret" size="40" name="config[mmoserver_shared_secret]" value="{{ AUTH_MMOSERVER_SHARED_SECRET }}" autocomplete="off" /></dd>
+	</dl>
+</fieldset>

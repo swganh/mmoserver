@@ -67,3 +67,8 @@ ul.characters > li:last-child { border-bottom: none; }
 details summary { cursor: pointer; color: var(--accent); margin: 4px 0; }
 details form { margin: 8px 0 4px; }
 h3 { font-size: 1rem; margin: 16px 0 8px; }
+/* Header icon and footer (base.html), when a theme has an icon. */
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand img { width: 22px; height: 22px; }
+footer.bottom { max-width: 1100px; margin: 0 auto; padding: 16px; color: var(--muted); font-size: .85rem; text-align: center; }
+footer.bottom a { color: var(--muted); }

@@ -6,6 +6,10 @@
 -- planet's own where the files have them (Tatooine, Naboo, Corellia), and
 -- the galaxy-wide ones on every planet.
 
+-- The column held 45 characters; the client's longest giver is 58 (the
+-- zone reads up to 64).
+ALTER TABLE swganh.mission_names MODIFY name varchar(64) NOT NULL;
+
 DELETE FROM swganh.mission_names;
 INSERT INTO swganh.mission_names (name, planet) VALUES
   ('Corellian Security Force, Animal Control Division', 0),

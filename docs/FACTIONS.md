@@ -71,7 +71,7 @@ and options are the client's `string/en/faction_recruiter.stf` keys:
 - a neutral may join, as a covert member at rank 0, if their standing with
   the side is at least the join minimum (`join_faction_denied` otherwise);
 - a member gets the member's greeting with their rank and the menu: go
-  overt, go covert (both through the client's confirm box, below), ask for a
+  overt, go covert (from overt, or back from on leave) (both through the client's confirm box, below), ask for a
   promotion (overt only: "Special Forces characters can purchase military
   titles", the 2004 guide, p. 166), resign (after `factionResignHours`) or
   rescind a resignation, or train (below);

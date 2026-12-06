@@ -391,7 +391,8 @@ void FactionManager::handleUIEvent(uint32 action, int32 element, BString inputSt
         }
         _setPendingSeconds(player, Pending_Overt, mSettings.overtSeconds);
     }
-    else if (window->getWindowType() == SUI_Window_Faction_Covert_InputBox && status == common::kFactionOvert)
+    else if (window->getWindowType() == SUI_Window_Faction_Covert_InputBox
+             && (status == common::kFactionOvert || status == common::kFactionOnLeave))
     {
         if (mSettings.covertSeconds == 0)
         {

@@ -13,11 +13,14 @@ with a client), or **fixed**.
 
 ## Connection and stability
 
-### 65. The mission browser's X doesn't close it — open
+### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does
-not. Still to find what the client sends (if anything) on the X: the zone
-log's "Unhandled" lines when it is clicked will tell.
+not. The X sends the server nothing (the zone's only unhandled opcodes
+then were ClientInactivityMessage, 0x0F5D5325, the away flag, and the
+zone-in 0x6B9E5323 of #7), so the client handles it alone and there is
+nothing for the server to answer; it may be the Publish 14 client's own
+behaviour. Exit closes the browser.
 
 ### 64. Tatooine crashed after a posture change (MessageFactory) — fixed, to test
 

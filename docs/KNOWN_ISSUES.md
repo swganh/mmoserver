@@ -13,6 +13,12 @@ with a client), or **fixed**.
 
 ## Connection and stability
 
+### 65. The mission browser's X doesn't close it — open
+
+Seen Dec 2026: the window's Exit button closes it, its title-bar X does
+not. Still to find what the client sends (if anything) on the X: the zone
+log's "Unhandled" lines when it is clicked will tell.
+
 ### 64. Tatooine crashed after a posture change (MessageFactory) — fixed, to test
 
 Seen Dec 2026: right after a radial use (`object_used menu_id=20`), the

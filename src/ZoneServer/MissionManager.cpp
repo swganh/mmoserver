@@ -182,8 +182,8 @@ const char* creators[9] =
 {
     "The Office of the Governor of Naboo",
     "The Royal Security Forces",
-    "Meanmon13 Inc.",
-    "SWG: A New Hope",
+    "Galactic Pest Authority",
+    "Open Shipping Consortium",
     "The Royal Advisory Council",
     "The Portmaster of Kwilaan Starport",
     "Thanus March, Freelance Spacer",
@@ -1635,12 +1635,16 @@ MissionObject* MissionManager::generateDestroyMission(MissionObject* mission, ui
         mission->setCreator(mo);
         //mo = (*NameMapIt).second->name.getAnsi();
     }
-    else
+    else if (!mNameMap.empty())
     {
         uint32 selected = gRandom->getRand() % this->mNameMap.size();
 
         NameMap::iterator it = mNameMap.find(selected);
         mission->setCreator((*it).second->name.getAnsi());
+    }
+    else
+    {
+        mission->setCreator(creators[gRandom->getRand() % 9]);
     }
 
     //Difficulty
@@ -1791,8 +1795,16 @@ MissionObject* MissionManager::generateDeliverMission(MissionObject* mission, ui
     }
 
     //Creator: the mission text's own giver (e.g. the Imperial Security
-    // Bureau) when it has one, else a random name.
-    mission->setCreator(creators[gRandom->getRand() % 9]);
+    // Bureau) when it has one, else one of the planet's (mission_names).
+    if (!mNameMap.empty())
+    {
+        NameMap::iterator pick = mNameMap.find(gRandom->getRand() % mNameMap.size());
+        mission->setCreator(pick != mNameMap.end() ? pick->second->name.getAnsi() : creators[gRandom->getRand() % 9]);
+    }
+    else
+    {
+        mission->setCreator(creators[gRandom->getRand() % 9]);
+    }
     if (link)
     {
         sprintf(mo,"m%do",mission_num);

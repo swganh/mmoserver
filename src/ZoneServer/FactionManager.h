@@ -74,6 +74,7 @@ public:
         uint32 covertSeconds;   // with the boxes: back to Combatant
         bool   cloneOnLeave;    // cloning puts a member on leave (25 February 2005)
         float  trainingCost;    // standing a point of experience costs at training
+        int32  missionPoints;   // standing a faction mission pays, per difficulty step
     };
 
     static FactionManager* Instance() { return mSingleton; }
@@ -86,6 +87,7 @@ public:
 
     int32 joinMinimum() const { return mSettings.joinMinimum; }
     bool statusBoxes() const { return mSettings.statusBoxes; }
+    int32 missionPoints() const { return mSettings.missionPoints; }
     uint32 resignHours() const { return hoursShown(mSettings.resignHours); }
     uint32 covertHours() const { return hoursShown(mSettings.covertHours); }
 

@@ -115,6 +115,9 @@ factionCloneOnLeave = true
 # Training: the standing a point of experience costs (reconstructed; the
 # client's amount_to_spend_too_small says it is more than 1).
 factionTrainingCost = 2
+# The standing a faction terminal's mission pays, per difficulty step
+# (easy 1, medium 2, hard 3; reconstructed).
+factionMissionPoints = 25
 # The most standing a player can have with a faction other than their own
 # side (with their side, their rank's cap, below); its negative is the
 # least (0 = no limit). The swganh wiki's NPC Factions page: "a number
@@ -153,6 +156,28 @@ Publish 14 prices that follow the planet's GCW standing.
 Where: the base data's 29 recruiters. The Imperial fort at Bestine's south
 edge (about -1138, -3891; building 1279918) has none in the base data,
 though players remember one or two there; to add once someone places them.
+
+## Faction missions
+
+"Faction mission terminals give credits and faction points you can save to
+join the Empire or Rebellion and purchase perks" (*An Empire Divided*,
+p. 380). The mission terminals were told apart by the length of their
+name, so an Imperial terminal offered nothing and a Rebel one scout recon
+missions; they go by the name now. A terminal with no links of its own
+(`mission_terminal_mission_types`, which the base data has for one
+terminal) offers its kind's missions, from the client's `mission/` files
+in `mission_types`:
+
+- a general terminal: neutral deliveries, and on Tatooine (where destroy
+  missions' lairs exist) neutral destroy missions;
+- an Imperial or Rebel terminal: its side's deliveries
+  (`mission_deliver_imperial_easy` ...), with the side's own giver; a
+  member of the other side gets nothing from it. On completion it pays
+  standing with that side as well as credits: easy 1, medium 2, hard 3
+  times `factionMissionPoints` (25; reconstructed).
+
+The faction destroy missions (`mission_destroy_imperial_military_*`, enemy
+depots and outposts) wait for the sides' camps to be their targets.
 
 ## Training
 

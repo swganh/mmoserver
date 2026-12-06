@@ -1813,6 +1813,17 @@ MissionObject* MissionManager::generateDeliverMission(MissionObject* mission, ui
         {
             mission->setCreator(named->second->name.getAnsi());
         }
+        else if (link->faction != MissionFaction_Neutral)
+        {
+            // A faction mission with no giver of its own: one of its side's,
+            // as the client's faction mission files name them.
+            static const char* const kImperial[5] = {"Imperial Security Bureau", "Imperial Intelligence",
+                                                     "Imperial Army", "Imperial Navy", "COMPNOR"};
+            static const char* const kRebel[4] = {"The Alliance to Restore the Republic", "Alliance High Command",
+                                                  "Alliance Intelligence", "Alliance Procurement and Supply"};
+            mission->setCreator(link->faction == MissionFaction_Imperial ? kImperial[gRandom->getRand() % 5]
+                                                                         : kRebel[gRandom->getRand() % 4]);
+        }
     }
 
     //Mission Title

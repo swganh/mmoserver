@@ -4,15 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · {{ site_name }}</title>
-  <meta name="theme-color" content="#07090f">
-  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
-  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="any">
-  <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='portal.css') }}">
+  {% if theme_url('favicon.svg') %}<link rel="icon" href="{{ theme_url('favicon.svg') }}" type="image/svg+xml">{% endif %}
+  {% if theme_url('favicon.ico') %}<link rel="icon" href="{{ theme_url('favicon.ico') }}" sizes="any">{% endif %}
+  {% if theme_url('apple-touch-icon.png') %}<link rel="apple-touch-icon" href="{{ theme_url('apple-touch-icon.png') }}">{% endif %}
+  <link rel="stylesheet" href="{{ theme_url('portal.css') }}">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="{{ url_for('auth.index') }}"><img src="{{ url_for('static', filename='favicon.svg') }}" alt="">{{ site_name }}</a>
+  <a class="brand" href="{{ url_for('auth.index') }}">{% if theme_url('favicon.svg') %}<img src="{{ theme_url('favicon.svg') }}" alt="">{% endif %}{{ site_name }}</a>
   <nav>
     {% if home_url %}<a href="{{ home_url }}">Home</a>{% endif %}
     {% if g.user %}

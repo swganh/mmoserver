@@ -25,8 +25,17 @@ login.swg-rebellion.com    → game VM: the address in testers' client login con
 
 - `forum-style/` is a matching phpBB style for the forum; its README says
   how to install it.
-- The portal (`portal/`) has the same look. Set `home_url =
-  https://swg-rebellion.com` in `portal.cfg` for a Home link back here.
+- The portal (`portal/`) has the same look as its `rebellion` theme. In
+  `portal.cfg`:
+
+  ```ini
+  [portal]
+  theme = rebellion
+  home_url = https://swg-rebellion.com
+  ```
+- One account for the game, the portal and the forum: the phpBB extension
+  in `portal/phpbb/` (its README says how to set it up). The forum's
+  Register link then goes to the portal.
 
 ## Settings
 

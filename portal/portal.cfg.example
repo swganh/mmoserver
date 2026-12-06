@@ -7,6 +7,10 @@
 site_name = MMOServer Portal
 # The address players reach the portal at, used in password reset links.
 base_url = http://127.0.0.1:8080
+# The look: a folder in mmoportal/static/themes (default, rebellion). A
+# theme is a portal.css, with favicon.svg, favicon.ico and
+# apple-touch-icon.png if it has icons. Copy one to make your own.
+theme = default
 # The community's main site (e.g. a landing page), linked from the header
 # and footer. Empty: no link.
 home_url =
@@ -60,3 +64,11 @@ cache_seconds = 15
 # a server whose process is gone counts as offline even if the database
 # still says online (the database keeps a crashed server's last state).
 server_run_dir =
+
+[forum]
+# One account for the game, the portal and a phpBB forum: the forum's
+# MMOServer sign-in extension (portal/phpbb/) checks usernames and
+# passwords here. Set a long random secret, the same in the forum's ACP,
+# e.g. from: python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+# Empty: the forum API is off.
+shared_secret =

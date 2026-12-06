@@ -97,6 +97,10 @@ def check_csrf():
     """Runs before every request: a POST must carry the session's token."""
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return
+    # The forum API has no browser session: it proves itself with the
+    # shared secret instead (views/forum_api.py).
+    if request.blueprint == "forum_api":
+        return
     sent = request.form.get("csrf_token", "")
     expected = session.get("csrf", "")
     if not expected or not hmac.compare_digest(sent, expected):
@@ -110,6 +114,9 @@ LIMITS = {
     "login": (15, 20, 8),
     "reset": (60, 5, 3),
     "register": (60, 5, 0),
+    # Forum sign-ins checked through /api/forum/login, counted against the
+    # forum user's own address (sent by the forum), not the forum server's.
+    "forum": (15, 20, 8),
 }
 
 
@@ -117,12 +124,12 @@ def client_ip():
     return (request.remote_addr or "")[:45]
 
 
-def limited(kind, username=""):
+def limited(kind, username="", ip=None):
     minutes, per_ip, per_name = LIMITS[kind]
     row = db.one(
         "SELECT COUNT(*) AS n FROM {portal}.attempt WHERE kind = %s AND ip = %s "
         "AND at > NOW() - INTERVAL %s MINUTE",
-        kind, client_ip(), minutes,
+        kind, ip if ip is not None else client_ip(), minutes,
     )
     if row["n"] >= per_ip:
         return True
@@ -137,10 +144,10 @@ def limited(kind, username=""):
     return False
 
 
-def record_attempt(kind, username=""):
+def record_attempt(kind, username="", ip=None):
     db.run(
         "INSERT INTO {portal}.attempt (kind, ip, username) VALUES (%s, %s, %s)",
-        kind, client_ip(), username.lower()[:64],
+        kind, ip if ip is not None else client_ip(), username.lower()[:64],
     )
     # Keep the table small.
     db.run("DELETE FROM {portal}.attempt WHERE at < NOW() - INTERVAL 1 DAY LIMIT 100")

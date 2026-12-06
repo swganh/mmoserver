@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "CreatureObject.h"
+#include "Utils/logger.h"
 #include "AttackableCreature.h"
 #include "AttackableStaticNpc.h"
 #include "Buff.h"
@@ -210,6 +211,8 @@ void CreatureObject::prepareSkillCommands()
                 mSkillCommands.push_back(static_cast<uint32>(adminId));
                 mSkillCommandMap.insert(std::make_pair(BString("admin").getCrc(), (void*)0));
             }
+            LOG(INFO) << "CSR " << getId() << ": admin commands " << (adminId > 0 ? "granted" : "not found (no 'admin' skill command)")
+                      << ", god level " << static_cast<int>(player->getGodLevel());
         }
     }
 }

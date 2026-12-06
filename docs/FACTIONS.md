@@ -157,6 +157,42 @@ Where: the base data's 29 recruiters. The Imperial fort at Bestine's south
 edge (about -1138, -3891; building 1279918) has none in the base data,
 though players remember one or two there; to add once someone places them.
 
+## City garrisons
+
+Publish 6, "The Imperial Crackdown" (11 February 2004): "The Empire will
+be searching for members of the Rebel Alliance and anyone with contraband
+throughout the galaxy"; "Imperials are now more prevalent in Cantinas";
+"Stormtroopers will now occasionally enter cantinas to harass rebel
+players". The guide (*An Empire Divided*, p. 382): "Depending on the town,
+stormtroopers or Rebel NPCs will attack you based on your faction", and
+towns lean to a side (Bestine Imperial, Anchorhead safe for Rebels).
+
+The base data places the garrisons: 510 "crackdown" NPCs in the towns of
+Tatooine, Naboo and Corellia, each on its side (Bestine's 32 Imperials,
+Moenia's 31 Rebels, ...), but as townsfolk that couldn't fight. Migration
+107 (`tools/reference/garrisons_sql.py`) makes each one outdoors a guard
+post: an invisible lair at its spot holding one trooper, who stands his
+post (no roaming), fights by the civil war's rules (attacks the other
+side's covert and overt players who come within his weapon's reach; on
+leave and neutral players are left alone) and is replaced 5 minutes after
+dying (RECONSTRUCTED). The 3 indoors stay townsfolk for now.
+
+- **Stats:** the Imperial troops are the 2004 guide's Crackdown rows
+  (pp. 186-193: HAM 1500-14000, to-hit, damage, XP 30-45, weapons, Killer
+  and Pack); its level, printed 1 for all (pre-CU players never saw
+  levels), is kept. The guide has one Rebel, the Crackdown Rebel Commando;
+  the other Rebel troopers (guardsman, soldier, liberator, sand rat ...)
+  take the stats of the Imperial one of their rank, and the `_hard` kinds
+  those of the plain one: RECONSTRUCTED, listed in the migration.
+- **Standing a kill:** `creature_faction_points` (the trooper's HAM top
+  over 100: a stormtrooper 88, a dark trooper 105; RECONSTRUCTED) in place
+  of level times `factionPointsPerLevel`.
+
+Still to come: the scans (a trooper cross-referencing an on-leave member
+and turning them back into a combatant, `prose_covert_uncloak`; the
+smugglers' contraband scans, `smuggler_scan_fail` / `_success`), patrols
+and cantina visits, and the faction destroy missions against them.
+
 ## Faction missions
 
 "Faction mission terminals give credits and faction points you can save to

@@ -475,7 +475,14 @@ void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc, float 
         return;
     }
     const std::string other = side == "imperial" ? "rebel" : "imperial";
-    int32 points = static_cast<int32>(std::max<uint16>(npc->getCL(), 1) * mSettings.pointsPerLevel * share + 0.5f);
+    // Its level times pointsPerLevel, or its own value (creature_faction_
+    // points: the garrisons, whose printed level is 1).
+    float worth = std::max<uint16>(npc->getCL(), 1) * mSettings.pointsPerLevel;
+    if (npc->hasInternalAttribute("creature_faction_points"))
+    {
+        worth = static_cast<float>(npc->getInternalAttribute<uint32>("creature_faction_points"));
+    }
+    int32 points = static_cast<int32>(worth * share + 0.5f);
     if (points <= 0)
     {
         return;

@@ -469,6 +469,15 @@ field kept the sides apart (Talus, Rori): a side's half reaching 75 m from
 the marker brings them together; melee creatures out of reach of a
 shooter turn on an enemy they can reach.
 
+
+## City garrisons
+
+The Crackdown troops at their posts in the towns (Tatooine, Naboo,
+Corellia): migration 107 (`tools/reference/garrisons_sql.py`), an invisible
+lair a post, each holding one trooper where the base data placed him, who
+stands his post and is replaced 5 minutes after dying. `docs/FACTIONS.md`
+(City garrisons) has the rules and the sources.
+
 ## Plan
 
 1. **Tatooine first** (the planet the housing tests need populated):

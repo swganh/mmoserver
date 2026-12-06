@@ -198,6 +198,11 @@ class PlayerObject : public CreatureObject
         // player first, nor join a fight against it
         // (character_csr_flags.npcs_ignore).
         bool				isIgnoredByNpcs() const { return mNpcsIgnore != 0; }
+        // /setGodMode (character_csr_flags.god_level): a CSR above level 0
+        // shows GOD MODE, takes no damage and isn't attacked first by NPCs.
+        uint8				getGodLevel() const { return mGodLevel; }
+        void				setGodLevel(uint8 level) { mGodLevel = level; }
+        bool				isGod() const { return mCsrTag != 0 && mGodLevel != 0; }
         void				setIgnoredByNpcs(bool ignored) { mNpcsIgnore = ignored ? 1 : 0; }
         // A faction member's status (common::FactionStatus: on leave, covert,
         // overt; character_faction_status, docs/FACTIONS.md).
@@ -569,6 +574,7 @@ class PlayerObject : public CreatureObject
         int8				mHomePlanet;
         uint8				mCsrTag;
         uint8				mNpcsIgnore = 0;
+        uint8				mGodLevel = 1;
         uint8				mFactionStatus = 0;
         uint8				mFactionPending = 0;
         uint64				mFactionPendingAt = 0;

@@ -31,6 +31,15 @@ test pass needs, including Rebel and Imperial faction standing.
 Please use it: a report about a Master Rifleman's special attack is worth
 more than a fortnight's grinding to get there.
 
+## For staff (CSR accounts)
+
+A CSR account's characters show GOD MODE: `/setGodMode 0` turns it off
+(you then take damage and NPCs attack you as anyone else), `/setGodMode 1`
+on again, and `/setGodMode` alone says the current level. In god mode you
+take no damage and NPCs leave you alone unless you attack them. The admin
+commands (`/kill` ...) need the account's in-game CSR flag (the portal's
+CSR setting, not its staff permissions) and a fresh login.
+
 ## What to test
 
 The headline items for this pass. Each comes with what should happen; if

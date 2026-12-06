@@ -519,7 +519,8 @@ void PlayerObjectFactory::requestObject(ObjectFactoryCallback* ofCallback,uint64
             "character_attributes.force_current,character_attributes.force_max,character_attributes.new_player_exemptions,"
             "COALESCE(character_csr_flags.npcs_ignore, 0),"
             "COALESCE(character_faction_status.faction_status, 0),COALESCE(character_faction_status.faction_rank, 0),"
-            "COALESCE(character_faction_status.pending_change, 0),COALESCE(character_faction_status.pending_at, 0)"
+            "COALESCE(character_faction_status.pending_change, 0),COALESCE(character_faction_status.pending_at, 0),"
+            "COALESCE(character_csr_flags.god_level, 1)"
             " FROM %s.characters"
             " INNER JOIN %s.account ON(characters.account_id = account.account_id)"
             " INNER JOIN %s.banks ON (%" PRIu64 " = banks.id)"
@@ -714,7 +715,7 @@ PlayerObject* PlayerObjectFactory::_createPlayer(DatabaseResult* result)
 void PlayerObjectFactory::_setupDatabindings()
 {
     //player binding
-    mPlayerBinding = mDatabase->createDataBinding(190);
+    mPlayerBinding = mDatabase->createDataBinding(191);
     mPlayerBinding->addField(DFT_uint64,offsetof(PlayerObject,mId),8,0);
     mPlayerBinding->addField(DFT_uint64,offsetof(PlayerObject,mParentId),8,1);
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mAccountId),4,2);
@@ -761,6 +762,7 @@ void PlayerObjectFactory::_setupDatabindings()
     mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mFactionRank),1,192);
     mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mFactionPending),1,193);
     mPlayerBinding->addField(DFT_uint64,offsetof(PlayerObject,mFactionPendingAt),8,194);
+    mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mGodLevel),1,195);
 
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mHam.mHealth.mMaxHitPoints),4,132);
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mHam.mStrength.mMaxHitPoints),4,133);

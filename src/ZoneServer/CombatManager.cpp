@@ -602,8 +602,21 @@ void CombatManager::sendWeaponRanges(PlayerObject* player)
     gMessageLib->sendWeaponRanges(player, weapon->getId(), layout, values);
 }
 
+namespace {
+// A CSR in god mode (/setGodMode) takes no harm.
+bool isGodPlayer(CreatureObject* creature)
+{
+    PlayerObject* player = dynamic_cast<PlayerObject*>(creature);
+    return player && player->isGod();
+}
+}
+
 void CombatManager::applyDamage(CreatureObject* defender, const std::string& pool, int32 damage)
 {
+    if (isGodPlayer(defender))
+    {
+        return;
+    }
     if (defender->getCreoGroup() == CreoGroup_AttackableObject)
     {
         defender->getHam()->updateSingleHam(-damage, true);
@@ -854,7 +867,8 @@ bool CombatManager::handleSelfBuff(PlayerObject* player, ObjectControllerCmdProp
 
 void CombatManager::applyWounds(CreatureObject* defender, const CombatOutcome& outcome)
 {
-    if (defender->getCreoGroup() == CreoGroup_AttackableObject || defender->isIncapacitated() || defender->isDead())
+    if (defender->getCreoGroup() == CreoGroup_AttackableObject || defender->isIncapacitated() || defender->isDead()
+            || isGodPlayer(defender))
     {
         return;
     }
@@ -908,6 +922,10 @@ bool CombatManager::isBleeding(CreatureObject* creature) const
 
 void CombatManager::_startBleeding(CreatureObject* creature, uint8 bar, int32 perTick, float interval, float duration)
 {
+    if (isGodPlayer(creature))
+    {
+        return;
+    }
     uint64 now = Anh_Utils::Clock::getSingleton()->getLocalTime();
     uint64 expires = now + static_cast<uint64>(duration * 1000.0f);
     bool wasBleeding = isBleeding(creature);
@@ -1407,7 +1425,7 @@ void CombatManager::_applyEffects(CreatureObject* defender, const CombatOutcome&
 {
 	// Lairs and other attackable objects (debris) have no postures or
 	// states: they can't be knocked down, stunned, blinded or intimidated.
-	if (defender->getCreoGroup() == CreoGroup_AttackableObject)
+	if (defender->getCreoGroup() == CreoGroup_AttackableObject || isGodPlayer(defender))
 	{
 		return;
 	}

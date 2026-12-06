@@ -809,7 +809,7 @@ PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnore
     {
         PlayerObject* player = dynamic_cast<PlayerObject*>(*it);
         if (!player || !player->isConnected() || player->isDead() || player->isIncapacitated()
-                || (player->isIgnoredByNpcs() && !includeIgnored) || !_sameBuilding(player)
+                || ((player->isIgnoredByNpcs() || player->isGod()) && !includeIgnored) || !_sameBuilding(player)
                 || (factionEnemiesOnly && !areFactionEnemies(this, player)))
         {
             continue;
@@ -941,7 +941,7 @@ void AttackableCreature::assistPack(uint64 targetId)
     // A CSR ignored by NPCs fights only what it attacks.
     if (PlayerObject* player = dynamic_cast<PlayerObject*>(target))
     {
-        if (player->isIgnoredByNpcs())
+        if (player->isIgnoredByNpcs() || player->isGod())
         {
             return;
         }

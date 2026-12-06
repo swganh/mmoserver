@@ -64,7 +64,10 @@ enum RecruiterPage
     Page_MemberGreeting = 20,        // greeting_member (%TO the rank)
     Page_ResignOnLeave = 21,         // resign_on_leave
     Page_Training = 22,              // skill_training_select (the list opens)
-    Page_NotMember = 23              // not_member: only for covert and overt
+    Page_NotMember = 23,             // not_member: only for covert and overt
+    Page_Categories = 24,            // show_item_categories
+    Page_ShowItems = 25,             // show_items (the list opens)
+    Page_NoItems = 26                // no_items_available
 };
 
 // The options' events (conversation_event_types, migration 101).
@@ -79,7 +82,9 @@ enum RecruiterEvent
     Event_ResignAsk = 16,
     Event_Resign = 17,
     Event_Rescind = 18,
-    Event_Training = 19
+    Event_Training = 19,
+    Event_Requisition = 20,          // the categories
+    Event_RequisitionList = 21       // a category's list (by its key)
 };
 
 const wchar_t* sideName(const std::string& faction)
@@ -133,6 +138,9 @@ void Recruiter::filterConversationOptions(ConversationPage* page, std::vector<Co
                 // Military titles are for Special Forces (the 2004 guide, p. 166).
                 || (key == "option_promotion" && status != common::kFactionOvert)
                 || (key == "option_resign_from_faction" && pending == FactionManager::Pending_Resign)
+                // A requisition category with nothing for this side.
+                || (key.compare(0, 16, "option_purchase_") == 0 && key != "option_purchase_items"
+                    && !gFactionManager->hasPerkItems(player->getFaction().getAnsi(), key.substr(16)))
                 || (key == "option_recind_resignation" && pending != FactionManager::Pending_Resign))
         {
             continue;
@@ -230,6 +238,16 @@ uint32 Recruiter::handleConversationEvent(ActiveConversation* av, ConversationPa
         gFactionManager->requestResign(player);
         // Resigned at once (no hours): nothing more to talk about.
         return common::IsFactionMember(player->getFaction().getAnsi()) ? static_cast<uint32>(Page_ResignYes) : 0;
+
+    case Event_Requisition:
+        return player->getFactionStatus() == common::kFactionOnLeave ? Page_NotMember : Page_Categories;
+
+    case Event_RequisitionList:
+    {
+        const std::string key = option->mStfVariable.getAnsi();
+        const std::string category = key.substr(std::string("option_purchase_").size());
+        return gFactionManager->openRequisition(player, category) ? Page_ShowItems : Page_NoItems;
+    }
 
     case Event_Training:
         if (player->getFactionStatus() == common::kFactionOnLeave)

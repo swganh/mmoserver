@@ -129,6 +129,31 @@ above it out of reach, unless the cap was different for the two sides or
 grew with rank. Publish 13's notes say it did (below), with no amounts;
 raise `factionStandingMax` (or set 0) for the whole ladder.
 
+## Requisition
+
+"What items are available for requisition?" on the member's menu (covert
+and overt; `not_member` on leave) shows the client's categories, each
+opening its "Faction Item Requisition" list of the side's items with their
+costs; a pick costs its standing (keeping the join minimum) and the item
+goes to the inventory (`item_purchase_complete`). The items are
+`faction_perk_items` (migration 105): the swganh wiki's Imperial and Rebel
+Faction Perk Listings, which name the recruiters as where they came from.
+So far furniture (technical furniture; Imperial data terminals), the
+Imperial uniform (boots, jacket, pants, hat: 200 a piece, the 2004 guide
+p. 166) and weapons and armour (Stormtrooper armour and E11, Power5, sword;
+Marine armour and backpack, Laser Carbine, metal staff, Scout Blaster; both
+the rocket launcher and mines). Every cost but the uniform's is
+RECONSTRUCTED (furniture 100, armour and weapons 300, the rocket launcher
+1000, mines 50) and is the server's to tune in the table. Still to come:
+installations (the guide's p. 166 costs, once player bases exist),
+hirelings (the guide's soldiers, with pets), droid schematics, wearing
+rules (`must_be_declared`: a uniform only while Special Forces), and the
+Publish 14 prices that follow the planet's GCW standing.
+
+Where: the base data's 29 recruiters. The Imperial fort at Bestine's south
+edge (about -1138, -3891; building 1279918) has none in the base data,
+though players remember one or two there; to add once someone places them.
+
 ## Training
 
 "You can convert faction points into experience points in any desired

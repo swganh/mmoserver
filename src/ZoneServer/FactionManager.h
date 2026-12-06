@@ -103,6 +103,11 @@ public:
     // Training (the 2004 guide, p. 167): the list of the member's experience
     // types, then the standing to spend; trainingCost standing a point.
     void openTraining(PlayerObject* player);
+    // Requisition (faction_perk_items, migration 105): whether a side has
+    // items in a category (furniture, uniforms, weapons_armor, ...), and the
+    // client's Faction Item Requisition list of them; false if none.
+    bool hasPerkItems(const std::string& faction, const std::string& category) const;
+    bool openRequisition(PlayerObject* player, const std::string& category);
     // A player cloned: a member goes on leave (cloneOnLeave).
     void cloned(PlayerObject* player);
     void handleUIEvent(uint32 action, int32 element, BString inputStr = "", UIWindow* window = nullptr) override;
@@ -163,6 +168,15 @@ private:
     // Training: the experience types offered, then the one picked, by player.
     std::map<uint64, std::vector<uint32>> mTrainingChoices;
     std::map<uint64, uint32>             mTrainingType;
+    struct PerkItem
+    {
+        std::string faction, category, name, stfFile, stfName;
+        uint32      type, family;
+        int32       cost;
+    };
+    std::vector<PerkItem>                   mPerkItems;
+    std::map<uint64, std::vector<size_t>>   mRequisitionChoices;
+    void _handleRequisition(PlayerObject* player, uint32 action, int32 element);
     void _handleTraining(PlayerObject* player, uint32 action, int32 element, BString inputStr, uint32 windowType);
     uint64              mLastProcess;
 };

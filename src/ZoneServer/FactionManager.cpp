@@ -44,6 +44,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "ZoneServer/CreatureObject.h"
 #include "ZoneServer/PlayerObject.h"
 #include "ZoneServer/SpatialIndexManager.h"
+#include "ZoneServer/Inventory.h"
+#include "ZoneServer/ObjectFactory.h"
 #include "ZoneServer/SkillManager.h"
 #include "ZoneServer/UIManager.h"
 #include "ZoneServer/UIWindow.h"
@@ -98,6 +100,31 @@ FactionManager::FactionManager(Database* database, const Settings& settings)
         }
         mDatabase->destroyResult(result);
     }
+    if (DatabaseResult* result = mDatabase->executeSynchSql(
+            "SELECT p.faction, p.category, p.item_type, p.item_family, p.cost, p.name, t.stf_file, t.stf_name"
+            " FROM %s.faction_perk_items p JOIN %s.item_types t ON t.id = p.item_type ORDER BY p.category, p.id",
+            mDatabase->galaxy(), mDatabase->galaxy()))
+    {
+        if (result->getResultSet())
+        {
+            std::unique_ptr<sql::ResultSet>& rows = result->getResultSet();
+            while (rows->next())
+            {
+                PerkItem item;
+                item.faction = rows->getString(1);
+                item.category = rows->getString(2);
+                item.type = rows->getUInt(3);
+                item.family = rows->getUInt(4);
+                item.cost = rows->getInt(5);
+                item.name = rows->getString(6);
+                item.stfFile = rows->getString(7);
+                item.stfName = rows->getString(8);
+                mPerkItems.push_back(item);
+            }
+        }
+        mDatabase->destroyResult(result);
+    }
+    LOG(INFO) << "FactionManager: " << mPerkItems.size() << " requisition items";
     LOG(INFO) << "FactionManager: " << mRanks.size() << " ranks; join at " << mSettings.joinMinimum << " standing, resigning "
               << mSettings.resignHours << " h; "
               << (mSettings.statusBoxes ? "status boxes, overt " + std::to_string(mSettings.overtSeconds) + " s, covert "
@@ -246,6 +273,72 @@ void FactionManager::_handleTraining(PlayerObject* player, uint32 action, int32 
     LOG(INFO) << "Player " << player->getId() << " trained " << experience << " " << name << " for " << std::min(spent, amount) << " standing";
 }
 
+bool FactionManager::hasPerkItems(const std::string& faction, const std::string& category) const
+{
+    for (const PerkItem& item : mPerkItems)
+    {
+        if (item.faction == faction && item.category == category)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool FactionManager::openRequisition(PlayerObject* player, const std::string& category)
+{
+    const std::string side = player->getFaction().getAnsi();
+    std::vector<size_t> choices;
+    BStringVector items;
+    for (size_t i = 0; i < mPerkItems.size(); ++i)
+    {
+        const PerkItem& item = mPerkItems[i];
+        if (item.faction == side && item.category == category)
+        {
+            choices.push_back(i);
+            items.push_back((item.name + " - " + std::to_string(item.cost)).c_str());
+        }
+    }
+    if (choices.empty())
+    {
+        return false;
+    }
+    mRequisitionChoices[player->getId()] = choices;
+    gUIManager->createNewListBox(this, "handleFactionRequisition", "@faction_recruiter:faction_purchase",
+                                 "@faction_recruiter:select_item_purchase", items, player,
+                                 SUI_Window_Faction_Requisition_ListBox, SUI_LB_OKCANCEL);
+    return true;
+}
+
+void FactionManager::_handleRequisition(PlayerObject* player, uint32 action, int32 element)
+{
+    const std::vector<size_t>& choices = mRequisitionChoices[player->getId()];
+    if (action != 0 || element < 0 || element >= static_cast<int32>(choices.size()))
+    {
+        return;  // cancelled
+    }
+    const PerkItem& item = mPerkItems[choices[element]];
+    const std::string side = player->getFaction().getAnsi();
+    if (item.faction != side || player->getFactionStatus() == common::kFactionOnLeave)
+    {
+        gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "not_member"), player);
+        return;
+    }
+    const uint32 id = factionId(side);
+    if (standing(player, id) - item.cost < mSettings.joinMinimum)
+    {
+        gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "not_enough_standing_spend", L"", L"",
+                                                           factionName(side), mSettings.joinMinimum), player);
+        return;
+    }
+    _addStanding(player, id, -item.cost);
+    gObjectFactory->requestNewDefaultItem(player->getInventory(), item.family, item.type,
+                                          player->getInventory()->getId(), 99, glm::vec3(), "");
+    gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "item_purchase_complete", "", "",
+                                                       item.stfFile, item.stfName, "", "", 0), player);
+    LOG(INFO) << "Player " << player->getId() << " requisitioned " << item.name << " for " << item.cost << " standing";
+}
+
 void FactionManager::askOvert(PlayerObject* player)
 {
     gUIManager->createNewInputBox(this, "gcwStatusOvert", "@gcw:gcw_status_change", "@gcw:gcw_status_change_overt",
@@ -263,6 +356,11 @@ void FactionManager::handleUIEvent(uint32 action, int32 element, BString inputSt
     PlayerObject* player = window ? window->getOwner() : NULL;
     if (!player || !common::IsFactionMember(player->getFaction().getAnsi()))
     {
+        return;
+    }
+    if (window->getWindowType() == SUI_Window_Faction_Requisition_ListBox)
+    {
+        _handleRequisition(player, action, element);
         return;
     }
     if (window->getWindowType() == SUI_Window_Faction_Training_ListBox

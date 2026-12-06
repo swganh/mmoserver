@@ -183,7 +183,9 @@ unsigned int
 
     // the civil war (FactionManager)
     SUI_Window_Faction_Overt_InputBox,
-    SUI_Window_Faction_Covert_InputBox
+    SUI_Window_Faction_Covert_InputBox,
+    SUI_Window_Faction_Training_ListBox,
+    SUI_Window_Faction_TrainingAmount_InputBox
 
 };
 

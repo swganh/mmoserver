@@ -30,6 +30,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include <algorithm>
 #include <ctime>
 #include <cwctype>
+#include <cwchar>
 #include <memory>
 
 #include "Utils/logger.h"
@@ -43,6 +44,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "ZoneServer/CreatureObject.h"
 #include "ZoneServer/PlayerObject.h"
 #include "ZoneServer/SpatialIndexManager.h"
+#include "ZoneServer/SkillManager.h"
 #include "ZoneServer/UIManager.h"
 #include "ZoneServer/UIWindow.h"
 #include "ZoneServer/WorldManager.h"
@@ -160,6 +162,90 @@ void FactionManager::cloned(PlayerObject* player)
     _setStatus(player, common::kFactionOnLeave, "on_leave_complete");
 }
 
+namespace {
+// Experience a recruiter won't train: the Jedi's and the Force's.
+bool trainable(const std::string& xpType)
+{
+    return xpType != "none" && xpType.find("jedi") == std::string::npos && xpType.find("force") == std::string::npos
+        && xpType.find("lightsaber") == std::string::npos && xpType.compare(0, 3, "fs_") != 0;
+}
+}
+
+void FactionManager::openTraining(PlayerObject* player)
+{
+    std::vector<uint32> choices;
+    BStringVector items;
+    for (const auto& xp : *player->getXpList())
+    {
+        const std::string name = gSkillManager->getXPTypeById(xp.first).getAnsi();
+        if (trainable(name))
+        {
+            choices.push_back(xp.first);
+            items.push_back(("@exp_n:" + name).c_str());
+        }
+    }
+    mTrainingChoices[player->getId()] = choices;
+    gUIManager->createNewListBox(this, "handleFactionTraining", "@faction_recruiter:faction_training",
+                                 "@faction_recruiter:select_skill_type", items, player,
+                                 SUI_Window_Faction_Training_ListBox, SUI_LB_OKCANCEL);
+}
+
+void FactionManager::_handleTraining(PlayerObject* player, uint32 action, int32 element, BString inputStr, uint32 windowType)
+{
+    if (action != 0)
+    {
+        return;  // cancelled
+    }
+    const std::string side = player->getFaction().getAnsi();
+    if (windowType == SUI_Window_Faction_Training_ListBox)
+    {
+        const std::vector<uint32>& choices = mTrainingChoices[player->getId()];
+        if (element < 0 || element >= static_cast<int32>(choices.size()))
+        {
+            gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "invalid_training_type"), player);
+            return;
+        }
+        mTrainingType[player->getId()] = choices[element];
+        gUIManager->createNewInputBox(this, "handleFactionTrainingAmount", "@faction_recruiter:faction_training",
+                                      "@faction_recruiter:enter_training_points", BStringVector(), player,
+                                      SUI_IB_NODROPDOWN_OKCANCEL, SUI_Window_Faction_TrainingAmount_InputBox, 10);
+        return;
+    }
+    // The amount.
+    const uint32 xpType = mTrainingType[player->getId()];
+    if (!xpType || !trainable(gSkillManager->getXPTypeById(xpType).getAnsi()))
+    {
+        gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "invalid_training_type"), player);
+        return;
+    }
+    int32 amount = 0;
+    if (swscanf(inputStr.getUnicode16().c_str(), L"%d", &amount) != 1 || amount <= 0)
+    {
+        gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "invalid_amount_entered"), player);
+        return;
+    }
+    const uint32 id = factionId(side);
+    if (standing(player, id) - amount < mSettings.joinMinimum)
+    {
+        gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "not_enough_standing_spend", L"", L"",
+                                                           factionName(side), mSettings.joinMinimum), player);
+        return;
+    }
+    const int32 experience = static_cast<int32>(amount / std::max(mSettings.trainingCost, 0.01f));
+    if (experience < 1)
+    {
+        gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "amount_to_spend_too_small"), player);
+        return;
+    }
+    const int32 spent = static_cast<int32>(experience * mSettings.trainingCost + 0.5f);
+    _addStanding(player, id, -std::min(spent, amount));
+    gSkillManager->addExperience(xpType, experience, player);
+    const std::string name = gSkillManager->getXPTypeById(xpType).getAnsi();
+    gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "training_experience_granted", "", "", "", "",
+                                                       "exp_n", name, experience), player);
+    LOG(INFO) << "Player " << player->getId() << " trained " << experience << " " << name << " for " << std::min(spent, amount) << " standing";
+}
+
 void FactionManager::askOvert(PlayerObject* player)
 {
     gUIManager->createNewInputBox(this, "gcwStatusOvert", "@gcw:gcw_status_change", "@gcw:gcw_status_change_overt",
@@ -177,6 +263,12 @@ void FactionManager::handleUIEvent(uint32 action, int32 element, BString inputSt
     PlayerObject* player = window ? window->getOwner() : NULL;
     if (!player || !common::IsFactionMember(player->getFaction().getAnsi()))
     {
+        return;
+    }
+    if (window->getWindowType() == SUI_Window_Faction_Training_ListBox
+            || window->getWindowType() == SUI_Window_Faction_TrainingAmount_InputBox)
+    {
+        _handleTraining(player, action, element, inputStr, window->getWindowType());
         return;
     }
     // OK with YES typed (any case) confirms; anything else cancels.

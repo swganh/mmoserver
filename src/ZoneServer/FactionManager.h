@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #define ANH_ZONESERVER_FACTIONMANAGER_H
 
 #include <string>
+#include <map>
 #include <vector>
 
 #include "Utils/typedefs.h"
@@ -72,6 +73,7 @@ public:
         uint32 overtSeconds;    // with the boxes: to Special Forces
         uint32 covertSeconds;   // with the boxes: back to Combatant
         bool   cloneOnLeave;    // cloning puts a member on leave (25 February 2005)
+        float  trainingCost;    // standing a point of experience costs at training
     };
 
     static FactionManager* Instance() { return mSingleton; }
@@ -98,6 +100,9 @@ public:
     // the change (overtSeconds, covertSeconds), anything else cancels it.
     void askOvert(PlayerObject* player);
     void askCovert(PlayerObject* player);
+    // Training (the 2004 guide, p. 167): the list of the member's experience
+    // types, then the standing to spend; trainingCost standing a point.
+    void openTraining(PlayerObject* player);
     // A player cloned: a member goes on leave (cloneOnLeave).
     void cloned(PlayerObject* player);
     void handleUIEvent(uint32 action, int32 element, BString inputStr = "", UIWindow* window = nullptr) override;
@@ -155,6 +160,10 @@ private:
     Database*           mDatabase;
     Settings            mSettings;
     std::vector<Rank>   mRanks;
+    // Training: the experience types offered, then the one picked, by player.
+    std::map<uint64, std::vector<uint32>> mTrainingChoices;
+    std::map<uint64, uint32>             mTrainingType;
+    void _handleTraining(PlayerObject* player, uint32 action, int32 element, BString inputStr, uint32 windowType);
     uint64              mLastProcess;
 };
 

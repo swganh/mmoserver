@@ -74,7 +74,7 @@ and options are the client's `string/en/faction_recruiter.stf` keys:
   overt, go covert (both through the client's confirm box, below), ask for a
   promotion (overt only: "Special Forces characters can purchase military
   titles", the 2004 guide, p. 166), resign (after `factionResignHours`) or
-  rescind a resignation;
+  rescind a resignation, or train (below);
 - the other side's members get the brush-off (`greeting_hate`).
 
 A promotion needs the next rank's cost (`faction_ranks`) in standing over
@@ -112,6 +112,9 @@ factionCovertSeconds = 30
 # Cloning puts a member on leave ("Upon cloning all players will be reset to
 # on-leave status", update notes, 25 February 2005).
 factionCloneOnLeave = true
+# Training: the standing a point of experience costs (reconstructed; the
+# client's amount_to_spend_too_small says it is more than 1).
+factionTrainingCost = 2
 # The most standing a player can have with a faction other than their own
 # side (with their side, their rank's cap, below); its negative is the
 # least (0 = no limit). The swganh wiki's NPC Factions page: "a number
@@ -125,6 +128,17 @@ A cap of 5000 and a join minimum of 200 put Lieutenant (5000) and the ranks
 above it out of reach, unless the cap was different for the two sides or
 grew with rank. Publish 13's notes say it did (below), with no amounts;
 raise `factionStandingMax` (or set 0) for the whole ladder.
+
+## Training
+
+"You can convert faction points into experience points in any desired
+experience type to use it for military training in that area. Players can
+then learn the skill from any standard skill trainer" (the 2004 guide,
+p. 167). A covert or overt member (`not_member` for one on leave) picks
+one of their own experience types (not the Jedi's or the Force's) from the
+client's `faction_training` list, then the standing to spend; each point
+of experience costs `factionTrainingCost` standing, and they must keep the
+join minimum (`not_enough_standing_spend`). Migration 104.
 
 ## Faction standing from kills
 

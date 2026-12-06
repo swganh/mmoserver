@@ -62,7 +62,9 @@ enum RecruiterPage
     Page_MaxRank = 18,               // promotion_max_rank
     Page_Hate = 19,                  // greeting_hate: the other side
     Page_MemberGreeting = 20,        // greeting_member (%TO the rank)
-    Page_ResignOnLeave = 21          // resign_on_leave
+    Page_ResignOnLeave = 21,         // resign_on_leave
+    Page_Training = 22,              // skill_training_select (the list opens)
+    Page_NotMember = 23              // not_member: only for covert and overt
 };
 
 // The options' events (conversation_event_types, migration 101).
@@ -76,7 +78,8 @@ enum RecruiterEvent
     Event_Promote = 15,
     Event_ResignAsk = 16,
     Event_Resign = 17,
-    Event_Rescind = 18
+    Event_Rescind = 18,
+    Event_Training = 19
 };
 
 const wchar_t* sideName(const std::string& faction)
@@ -227,6 +230,14 @@ uint32 Recruiter::handleConversationEvent(ActiveConversation* av, ConversationPa
         gFactionManager->requestResign(player);
         // Resigned at once (no hours): nothing more to talk about.
         return common::IsFactionMember(player->getFaction().getAnsi()) ? static_cast<uint32>(Page_ResignYes) : 0;
+
+    case Event_Training:
+        if (player->getFactionStatus() == common::kFactionOnLeave)
+        {
+            return Page_NotMember;
+        }
+        gFactionManager->openTraining(player);
+        return Page_Training;
 
     case Event_Rescind:
         gFactionManager->rescindResignation(player);

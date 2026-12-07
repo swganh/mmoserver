@@ -238,6 +238,7 @@ enum object_controller_admin_functions
     opOCAdminSysMsg						= 0xa0cb8ed,
     opOCAdminWarpSelf					= 0x523daa6c,
     opOCAdminKill						= 0xef9fc2b9,	// kill
+    opOCsetgodmode						= 0x6CAFFD66,	// setGodMode
     opOCAdminBroadcast					= 0x99bd8693,
     opOCAdminBroadcastPlanet			= 0xEB0B6D6B,
     opOCAdminBroadcastGalaxy			= 0x5AD7B5CE,
@@ -311,6 +312,7 @@ enum object_controller_generic_functions
     opOCstand							= 0xA8A25C79,
     opOCprone							= 0xBD8D02AF,
     opOCkneel							= 0x01B48B26,
+    opOCgcwstatus						= 0x92B69BC5,
     opOCburstrun						= 0xFC3D1CB2,
     opOCTarget							= 0xd6a8b702,
     opOCduel							= 0x468b3802,

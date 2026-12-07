@@ -13,6 +13,37 @@ with a client), or **fixed**.
 
 ## Connection and stability
 
+### 66. NPCs attack through walls (no line of sight) — open, needs collision data
+
+Seen Dec 2026 at Bestine: a garrison dark trooper shot a player through a
+building. The server knows no walls: a creature attacks whoever is within
+its weapon's reach. Line of sight needs the buildings' collision meshes
+(the client's .pob/.flr files, `data/navigation`), the same data as
+pathfinding; it comes with that.
+
+### 65. The mission browser's X doesn't close it — open, client side
+
+Seen Dec 2026: the window's Exit button closes it, its title-bar X does
+not. The X sends the server nothing (the zone's only unhandled opcodes
+then were ClientInactivityMessage, 0x0F5D5325, the away flag, and the
+zone-in 0x6B9E5323 of #7), so the client handles it alone and there is
+nothing for the server to answer; it may be the Publish 14 client's own
+behaviour. Exit closes the browser.
+
+### 64. Tatooine crashed after a posture change (MessageFactory) — fixed, to test
+
+Seen Dec 2026: right after a radial use (`object_used menu_id=20`), the
+zone crashed in `MessageFactory::_processGarbageCollection` (a session
+pointer that was text), called from `PlayerObject::handlePostureUpdate` on
+the event dispatcher's thread. `ZoneServer::Process` started each tick of
+`gEventDispatcher` without waiting, so the tick's handlers (posture,
+locomotion, surveying, sampling, the peace delay) sent messages on the
+dispatcher's thread while the main loop did the same, and the
+MessageFactory is not thread-safe. Fixed: the main loop waits for the tick
+(and for a command's post-command event), so the handlers run while it is
+paused. To test: sit, stand, kneel and lie down often, survey and sample;
+no crash.
+
 ### 1. Client disconnects 20-30 seconds after entering the tutorial — not seen since #10 was fixed
 
 After loading into the tutorial and standing idle, the client is
@@ -1772,7 +1803,7 @@ paired by position (the book's XP by level confirms it), and corrected in
 23 creatures (Dathomir 15, Endor 6, Tatooine 2) and their lairs' XP. The
 other pages have one table each and were not affected.
 
-### 59. Lairs are placed in water — fixed, to test
+### 59. Lairs are placed in water — fixed
 
 Seen on Corellia (Nov 2026): a vynock lair and its vynocks in a lake. A
 random lair's spot is tested against the city bands and the no-build
@@ -1790,6 +1821,27 @@ another spot when it lands in water. The cache's own water test checked
 and logs "Heightmap: N cached points under water" at start. If N is 0 the
 heightmap files have no water bit and lairs can still land in water. To
 test: no lair or camp in Corellia's lakes.
+
+Seen again on Naboo (Dec 2026, about 5050, -6040): gnorts and large chubas
+in a pond (the chubas, small, out of sight under the water), with the
+heightmap's water in (17 million points). Their wander and home spots were
+on land, but a creature walks in a straight line, through the pond between
+them. Fixed: the walk itself is tested too (`walkCrossesWater`, every 2 m);
+a creature already in water may walk straight out. To test: no creature
+wading into that pond on its own (one chasing a player still follows them).
+
+The real cause (Dec 2026): the server read the heightmaps wrong. Checked
+on Naboo's and Tatooine's files (`tools/heightmaps/water_map.py`): each
+point is a signed 16-bit height in tenths of a metre; one of 0 or more keeps
+its low 14 bits and marks water (lakes, rivers, swamps) with 0x4000; a
+negative one is below sea level (Naboo's seas; Tatooine's few dry
+hollows). The old water test took 0x8000, so only below-sea-level ground
+counted as water (the 17 million points) and no lake or swamp did; the
+height cache read a 0x4000 point as -1,636 m, so creatures in Naboo's
+swamps sank out of sight; the one-off height reads turned below-sea-level
+ground into +1,638 m. Fixed: `Heightmap::decodeHeight` and `decodeWater`
+(the sea counts as water on every planet but Tatooine). The old survey
+code (`ArtisanManager`, water resources) already took 0x4000 as water.
 ### 58. NPC camps crashed the zone at start — fixed
 
 Seen on the first start with migration 053 (Nov 2026): the Tatooine zone

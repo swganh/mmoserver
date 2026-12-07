@@ -75,9 +75,17 @@ public:
     }
     float getCachedHeight(float xPos, float zPos) const;
     float getHeight(float x, float y);
-    // Whether the point is under water: the heightmap's water bit (0x8000
-    // of each height, which getHeight strips). False if it cannot be read.
+    // Whether the point is under water (decodeWater). False if it cannot
+    // be read.
     bool isWater(float x, float y);
+
+    // The .hmpw format (KNOWN_ISSUES #59, checked on Naboo and Tatooine): a
+    // signed 16-bit height in tenths of a metre; a height of 0 or more keeps
+    // its low 14 bits and marks water (lakes, rivers, swamps) with 0x4000;
+    // a negative one is below sea level, under the sea where the planet has
+    // one (seaIsWater: every planet but Tatooine).
+    static float decodeHeight(uint16 raw);
+    static bool decodeWater(uint16 raw, bool seaIsWater);
     bool isReady();
     float compensateForInvalidHeightmap(float hmapRes, float clientRes, float allowedDeviation);//TODO: Re-evaluate need once heightmaps are corrected
 protected:
@@ -116,7 +124,8 @@ private:
     int32 round_coord(float coord) const;
 
     uint16  mResolution;
-    int16	**mHeightmapCache;
+    int16	**mHeightmapCache;   // heights in tenths of a metre
+    bool    mSeaIsWater;
     int32	mCacheHeight;
     int32	mCacheWidth;
     int16	mCacheResoulutionDivider;

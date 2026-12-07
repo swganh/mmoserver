@@ -179,6 +179,8 @@ void MissionObject::clear()
     mPerformanceStart	=	0;
     mCraftingPart		=	-1;
     mLairsTypeId	=	0;
+    mFaction.clear();
+    mFactionPoints	=	0;
     mLairId			=	0;
 
     return;

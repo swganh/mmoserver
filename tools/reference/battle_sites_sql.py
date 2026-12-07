@@ -61,10 +61,25 @@ BATTLES = [
         ("Jax,Squall,Vir Vur,kai tok", [(1, ["bearded_jax"]), (1, ["squall_male"]), (1, ["vir_vur"]),
                                          (1, ["female_kai_tok"])]),
     ]),
+    # Migration 096, the civil war's first: the Empire against the Gungans
+    # on Naboo. The 2004 guide's Imperials near the Gungans' levels (made
+    # here: NEW_NPCS): the civil patrol (6-10), the cadets (9-11) and the
+    # probots (8-9); its stormtroopers are the cities' Crackdown garrisons,
+    # far stronger. The Gungans are An Empire Divided's (Gungan army,
+    # 6-14). Who fights is the place's name; the mix is reconstructed.
+    ("naboo", "Imperial vs. Gungan Battle", 75, [
+        ("Imperial", [(3, ["civilian_patrolman", "civil_patrol_corporal", "civil_patrol_sergeant", "imperial_cadet"]),
+                      (2, ["civil_patrol_captain", "imperial_senior_cadet", "probot_drone"]),
+                      (1, ["civil_patrol_commander", "imperial_cadet_squadleader", "probot_seeker"])]),
+        ("Gungan", [(3, ["gungan_grand_army_soldier", "gungan_guard", "gungan_scout", "gungan_kaadu_rider"]),
+                    (2, ["gungan_captain", "gungan_war_chief", "gungan_hunter"]),
+                    (1, ["gungan_general", "gungan_bomber"])]),
+    ]),
 ]
 # Each battle's migration (the generator's batch).
 BATCH = {"TuskenVsJawaBattle": "091", "Night Sister vs Mountain Clan battlefield": "091",
-         "Corsec vs. Flail Battle": "092", "Poacher vs. Creature Battle": "093"}
+         "Corsec vs. Flail Battle": "092", "Poacher vs. Creature Battle": "093",
+         "Imperial vs. Gungan Battle": "096"}
 
 # NPCs made for a battle, from An Empire Divided's table (prima_ed/npcs.csv):
 # (batch, guide name, name key, client model). Weapon by level as the ED camps
@@ -78,7 +93,34 @@ NEW_NPCS = [("092", "CorSec %s" % rank, "corsec_%s" % key, CORSEC_MODEL) for ran
 # The 2004 guide's hunter (prima_2004/creatures.csv, p. 196): its weapon set
 # "Rebel weapons (light)" is a DL-44, as the 2004 camps have it.
 NEW_NPCS += [("093", "hunter", "hunter", "dressed_mercenary_weak_hum_m")]
+# The name keys as written in 096; migration 097 corrected the civil
+# patrol's and the probots' to the client's (imperial_civil_patrol_captain,
+# imperial_civil_patrolman, imperial_probot_drone, ...). Check a new key
+# against mmoserverdb/swganh/scripts/stf_variable.sql (file 923 is
+# mob/creature_names) before using it.
+# The 2004 guide's Imperials (prima_2004/creatures.csv, pp. 186, 190, 196)
+# for the Naboo battle. Reconstructed: the models (the civil patrol in the
+# Imperial soldier's uniform, the cadets in the officer's) and the weapons
+# of the guide's sets no camp had (IMPERIAL_WEAPONS).
+IMPERIALS = [
+    ("civilian patrolman", "civilian_patrolman", "dressed_imperial_soldier_m"),
+    ("civil patrol corporal", "civil_patrol_corporal", "dressed_imperial_soldier_m"),
+    ("civil patrol sergeant", "civil_patrol_sergeant", "dressed_imperial_soldier_m"),
+    ("civil patrol captain", "civil_patrol_captain", "dressed_imperial_soldier_m"),
+    ("civil patrol commander", "civil_patrol_commander", "dressed_imperial_soldier_m"),
+    ("Imperial cadet", "imperial_cadet", "dressed_imperial_officer_m"),
+    ("Imperial senior cadet", "imperial_senior_cadet", "dressed_imperial_officer_m"),
+    ("Imperial cadet squadleader", "imperial_cadet_squadleader", "dressed_imperial_officer_m"),
+    ("probot drone", "probot_drone", "probot"),
+    ("probot seeker", "probot_seeker", "probot"),
+]
+NEW_NPCS += [("096", name, key, model) for name, key, model in IMPERIALS]
 NPC_GUIDE = {"hunter": "2004"}
+NPC_GUIDE.update((key, "2004") for _, key, _ in IMPERIALS)
+IMPERIAL_WEAPONS = {
+    "Imperial weapons (light)": "object/weapon/ranged/pistol/shared_pistol_scout_blaster.iff",
+    "Droid ranged weapons": "object/weapon/ranged/pistol/shared_pistol_scout_blaster.iff",
+}
 NEW_NPC_FIRST = 12101
 
 LAIR_OBJECT = "object/tangible/lair/base/shared_objective_banner_generic_1.iff"  # never shown: invisible
@@ -95,21 +137,25 @@ def _new_npcs(batch):
     with open(os.path.join(REF, "prima_ed", "npcs.csv"), newline="") as f:
         table = {r["name"]: r for r in csv.DictReader(f)}
     with open(os.path.join(REF, "prima_2004", "creatures.csv"), newline="") as f:
-        table2004 = {r["name"]: r for r in csv.DictReader(f) if r["section"] == "NPCs"}
+        table2004 = {r["name"]: r for r in csv.DictReader(f) if r["section"] in ("NPCs", "Androids & Droids")}
     ids, npcs, stats = {}, [], []
     for n, (b, name, key, model) in enumerate(NEW_NPCS):
         npc_id = NEW_NPC_FIRST + n
         ids[key] = npc_id
         if b != batch:
             continue
+        faction = 1  # neutral
         if NPC_GUIDE.get(key) == "2004":
             t = table2004[name]
+            # The guide's PvP faction: the faction table's ids (2 rebel,
+            # 3 imperial), which the client is told (its faction CRC).
+            faction = {"Rebel": 2, "Imperial": 3}.get(t["pvp_faction"], 1)
             level = int(t["level"])
             ham, values = stats_2004(t)
             for k in ("res_meat", "creature_meat_qty", "res_hide", "creature_hide_qty",
                       "res_bone", "creature_bone_qty", "creature_milk"):
                 values.pop(k, None)
-            weapon = WEAPON_SETS[t["weapons"]]
+            weapon = WEAPON_SETS.get(t["weapons"]) or IMPERIAL_WEAPONS[t["weapons"]]
         else:
             t = table[name]
             level = int(t["level"])
@@ -120,8 +166,8 @@ def _new_npcs(batch):
                        "creature_damage_max_range": reach(weapon),
                        "creature_is_roaming": 1, "creature_roaming_delay": 30000,
                        "creature_roaming_speed": "1.0", "creature_roaming_max_distance": "30.0"})
-        npcs.append("  (%d, 8, 1, 1, %s, %s, 'mob/creature_names', %d, 1, 0, 0, 0, 1)" % (
-            npc_id, sql_str("object/mobile/shared_%s.iff" % model), sql_str(key), level))
+        npcs.append("  (%d, 8, 1, 1, %s, %s, 'mob/creature_names', %d, %d, 0, 0, 0, 1)" % (
+            npc_id, sql_str("object/mobile/shared_%s.iff" % model), sql_str(key), level, faction))
         stats.extend(stat_rows(npc_id, ham, values))
     return ids, npcs, stats
 
@@ -182,7 +228,9 @@ def main():
         out.write("INSERT IGNORE INTO swganh.attributes (name, internal, attribute_internal_description)\n"
                   "  VALUES ('lair_enemies', 1, 'A battle: the social groups its creatures attack on sight, separated by commas');\n\n")
     if npcs:
-        out.write("-- The NPCs this batch makes (An Empire Divided's table, prima_ed/npcs.csv).\n")
+        out.write("-- The NPCs this batch makes (%s).\n" % (
+            "the 2004 guide's table, prima_2004/creatures.csv" if batch == "096" else
+            "An Empire Divided's table, prima_ed/npcs.csv"))
         out.write("INSERT IGNORE INTO swganh.non_persistent_npcs\n"
                   "  (id, family, species_id, loot_group_id, type, stf_variable_id, stf_file_id, level, faction, posture, moodID, state, scale)\n  VALUES\n")
         out.write(",\n".join(npcs) + ";\n\n")

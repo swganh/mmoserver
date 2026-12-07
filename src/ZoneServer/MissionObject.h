@@ -28,6 +28,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #ifndef ANH_ZONESERVER_MISSION_OBJECT_H
 #define ANH_ZONESERVER_MISSION_OBJECT_H
 
+#include <string>
 #include "Object.h"
 
 class PlayerObject;
@@ -152,6 +153,19 @@ public:
     }
     void				setReward(int reward) {
         mReward = reward;
+    }
+
+    // The side a faction terminal's mission serves ("imperial", "rebel";
+    // empty for a neutral one), and the standing it pays with that side.
+    const std::string&	getFaction() const {
+        return mFaction;
+    }
+    int32				getFactionPoints() const {
+        return mFactionPoints;
+    }
+    void				setFaction(const std::string& faction, int32 points) {
+        mFaction = faction;
+        mFactionPoints = points;
     }
 
     int					getDifficulty() {
@@ -283,6 +297,8 @@ protected:
 
     int						mReward;				//Credit amount to reward upon mission complete
     int						mDifficulty;            //Diffaculty\Efficiency
+    std::string				mFaction;
+    int32					mFactionPoints;
     BString					mCreator;				//UNICODE
 
     BString					mDetailFile;			//ASCII

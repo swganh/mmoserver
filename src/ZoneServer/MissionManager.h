@@ -257,7 +257,7 @@ public:     // methods
 
     //Mission Generation Functions
     MissionObject* generateDestroyMission(MissionObject* mission, uint64 terminal);
-    MissionObject* generateDeliverMission(MissionObject* mission);
+    MissionObject* generateDeliverMission(MissionObject* mission, uint64 terminal = 0);
     MissionObject* generateEntertainerMission(MissionObject* mission,int count);
     MissionObject* generateSurveyMission(MissionObject* mission);
     MissionObject* generateCraftingMission(MissionObject* mission);
@@ -270,6 +270,10 @@ private:
 
     MissionMap				mMissionMap;
     TerminalMap				mTerminalMap;
+    // The missions of a kind of terminal (its name), for one with no links.
+    std::map<std::string, Terminal_Type*>	mKindTerminals;
+    void            _describeLink(Terminal_Mission_Link* link);
+    Terminal_Type*  _terminalMissions(uint64 terminalId);
     NameMap					mNameMap;
 
     struct PendingLair

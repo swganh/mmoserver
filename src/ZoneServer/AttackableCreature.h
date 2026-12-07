@@ -234,7 +234,7 @@ private:
     void	_think(void);
     // The nearest player in range; players NPCs ignore (a CSR's switch) only
     // when asked for, e.g. to wake the creature, not to pick a fight.
-    PlayerObject*	_nearestPlayer(float range, bool includeIgnored = false);
+    PlayerObject*		_nearestPlayer(float range, bool includeIgnored = false, bool factionEnemiesOnly = false);
     uint64	_liveDefender(void);
     bool	_withinLeash(CreatureObject* target) const;
     float	_leash(void) const;

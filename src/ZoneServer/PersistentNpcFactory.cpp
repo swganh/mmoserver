@@ -32,6 +32,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "NPCObject.h"
 #include "ObjectFactoryCallback.h"
 #include "QuestGiver.h"
+#include "Recruiter.h"
 #include "Trainer.h"
 #include "DatabaseManager/Database.h"
 #include "DatabaseManager/DatabaseResult.h"
@@ -160,6 +161,9 @@ NPCObject* PersistentNpcFactory::_createPersistentNpc(DatabaseResult* result)
         break;
     case NpcFamily_QuestGiver:
         npc	= new QuestGiver();
+        break;
+    case NpcFamily_Recruiter:
+        npc	= new Recruiter();
         break;
 
     default:

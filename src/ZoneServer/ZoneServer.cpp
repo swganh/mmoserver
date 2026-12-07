@@ -88,6 +88,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Utils/Singleton.h"
 
 #include "ZoneServer/HamService.h"
+#include "ZoneServer/FactionManager.h"
 
 #include <boost/thread/thread.hpp>
 
@@ -124,6 +125,21 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     ("ZoneName", boost::program_options::value<std::string>())
     ("writeResourceMaps", boost::program_options::value<bool>())
     ("heightMapResolution", boost::program_options::value<uint16>()->default_value(3))
+    // The civil war (docs/FACTIONS.md); reconstructed values.
+    ("factionJoinMinimum", boost::program_options::value<int32>()->default_value(200))
+    ("factionResignHours", boost::program_options::value<float>()->default_value(1.0f))
+    ("factionCovertHours", boost::program_options::value<float>()->default_value(1.0f))
+    ("factionPointsPerLevel", boost::program_options::value<float>()->default_value(1.0f))
+    ("factionLossRatio", boost::program_options::value<float>()->default_value(1.5f))
+    ("factionStandingMax", boost::program_options::value<int32>()->default_value(5000))
+    ("factionStatusBoxes", boost::program_options::value<bool>()->default_value(true))
+    ("factionOvertSeconds", boost::program_options::value<uint32>()->default_value(300))
+    ("factionCovertSeconds", boost::program_options::value<uint32>()->default_value(30))
+    ("factionCloneOnLeave", boost::program_options::value<bool>()->default_value(true))
+    ("factionTrainingCost", boost::program_options::value<float>()->default_value(2.0f))
+    ("factionMissionPoints", boost::program_options::value<int32>()->default_value(25))
+    ("factionWarFadePerHour", boost::program_options::value<float>()->default_value(0.99f))
+    ("factionWarPriceRise", boost::program_options::value<float>()->default_value(0.3f))
     ;
 
     // This is to retrieve the ZoneName
@@ -225,6 +241,22 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     // The object will create itself upon first usage,
     (void)NonPersistentNpcFactory::Instance();
 
+    FactionManager::Settings factionSettings;
+    factionSettings.joinMinimum = configuration_variables_map_["factionJoinMinimum"].as<int32>();
+    factionSettings.resignHours = configuration_variables_map_["factionResignHours"].as<float>();
+    factionSettings.covertHours = configuration_variables_map_["factionCovertHours"].as<float>();
+    factionSettings.pointsPerLevel = configuration_variables_map_["factionPointsPerLevel"].as<float>();
+    factionSettings.lossRatio = configuration_variables_map_["factionLossRatio"].as<float>();
+    factionSettings.standingMax = configuration_variables_map_["factionStandingMax"].as<int32>();
+    factionSettings.statusBoxes = configuration_variables_map_["factionStatusBoxes"].as<bool>();
+    factionSettings.overtSeconds = configuration_variables_map_["factionOvertSeconds"].as<uint32>();
+    factionSettings.covertSeconds = configuration_variables_map_["factionCovertSeconds"].as<uint32>();
+    factionSettings.cloneOnLeave = configuration_variables_map_["factionCloneOnLeave"].as<bool>();
+    factionSettings.trainingCost = configuration_variables_map_["factionTrainingCost"].as<float>();
+    factionSettings.missionPoints = configuration_variables_map_["factionMissionPoints"].as<int32>();
+    factionSettings.warFadePerHour = configuration_variables_map_["factionWarFadePerHour"].as<float>();
+    factionSettings.warPriceRise = configuration_variables_map_["factionWarPriceRise"].as<float>();
+    FactionManager::Init(mDatabase, factionSettings);
     (void)ForageManager::Instance();
     (void)ScoutManager::Instance();
     (void)NonPersistantObjectFactory::Instance();
@@ -329,7 +361,12 @@ void ZoneServer::Process(void)
     gWorldManager->Process();
     gScriptEngine->process();
     mMessageDispatch->Process();
-    gEventDispatcher.Tick(current_timestep);
+    // Wait for the tick: its events' handlers (posture, locomotion,
+    // surveying, ...) run on the dispatcher's thread and send messages, and
+    // the MessageFactory is the main loop's alone. Running them alongside
+    // the main loop corrupted it (a crash in its garbage collection after a
+    // posture change, Dec 2026).
+    gEventDispatcher.Tick(current_timestep).wait();
 
     event_dispatcher_->tick(0);
 

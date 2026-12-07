@@ -138,6 +138,8 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     ("factionCloneOnLeave", boost::program_options::value<bool>()->default_value(true))
     ("factionTrainingCost", boost::program_options::value<float>()->default_value(2.0f))
     ("factionMissionPoints", boost::program_options::value<int32>()->default_value(25))
+    ("factionWarFadePerHour", boost::program_options::value<float>()->default_value(0.99f))
+    ("factionWarPriceRise", boost::program_options::value<float>()->default_value(0.3f))
     ;
 
     // This is to retrieve the ZoneName
@@ -252,6 +254,8 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     factionSettings.cloneOnLeave = configuration_variables_map_["factionCloneOnLeave"].as<bool>();
     factionSettings.trainingCost = configuration_variables_map_["factionTrainingCost"].as<float>();
     factionSettings.missionPoints = configuration_variables_map_["factionMissionPoints"].as<int32>();
+    factionSettings.warFadePerHour = configuration_variables_map_["factionWarFadePerHour"].as<float>();
+    factionSettings.warPriceRise = configuration_variables_map_["factionWarPriceRise"].as<float>();
     FactionManager::Init(mDatabase, factionSettings);
     (void)ForageManager::Instance();
     (void)ScoutManager::Instance();

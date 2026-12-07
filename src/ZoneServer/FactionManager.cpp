@@ -28,6 +28,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "ZoneServer/FactionManager.h"
 
 #include <algorithm>
+#include <cmath>
 #include <ctime>
 #include <cwctype>
 #include <cwchar>
@@ -127,6 +128,18 @@ FactionManager::FactionManager(Database* database, const Settings& settings)
         mDatabase->destroyResult(result);
     }
     LOG(INFO) << "FactionManager: " << mPerkItems.size() << " requisition items";
+    if (DatabaseResult* result = mDatabase->executeSynchSql(
+            "SELECT imperial, rebel FROM %s.gcw_score WHERE planet_id = %u", mDatabase->galaxy(), gWorldManager->getZoneId()))
+    {
+        if (result->getResultSet() && result->getResultSet()->next())
+        {
+            mWarImperial = result->getResultSet()->getDouble(1);
+            mWarRebel = result->getResultSet()->getDouble(2);
+        }
+        mDatabase->destroyResult(result);
+    }
+    LOG(INFO) << "FactionManager: the war here, Imperial " << mWarImperial << ", Rebel " << mWarRebel
+              << " (" << warHeadline() << ")";
     LOG(INFO) << "FactionManager: " << mRanks.size() << " ranks; join at " << mSettings.joinMinimum << " standing, resigning "
               << mSettings.resignHours << " h; "
               << (mSettings.statusBoxes ? "status boxes, overt " + std::to_string(mSettings.overtSeconds) + " s, covert "
@@ -298,7 +311,7 @@ bool FactionManager::openRequisition(PlayerObject* player, const std::string& ca
         if (item.faction == side && item.category == category)
         {
             choices.push_back(i);
-            items.push_back((item.name + " - " + std::to_string(item.cost)).c_str());
+            items.push_back((item.name + " - " + std::to_string(perkCost(side, item.cost))).c_str());
         }
     }
     if (choices.empty())
@@ -327,18 +340,19 @@ void FactionManager::_handleRequisition(PlayerObject* player, uint32 action, int
         return;
     }
     const uint32 id = factionId(side);
-    if (standing(player, id) - item.cost < mSettings.joinMinimum)
+    const int32 cost = perkCost(side, item.cost);
+    if (standing(player, id) - cost < mSettings.joinMinimum)
     {
         gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "not_enough_standing_spend", L"", L"",
                                                            factionName(side), mSettings.joinMinimum), player);
         return;
     }
-    _addStanding(player, id, -item.cost);
+    _addStanding(player, id, -cost);
     gObjectFactory->requestNewDefaultItem(player->getInventory(), item.family, item.type,
                                           player->getInventory()->getId(), 99, glm::vec3(), "");
     gMessageLib->SendSystemMessage(::common::OutOfBand("faction_recruiter", "item_purchase_complete", "", "",
                                                        item.stfFile, item.stfName, "", "", 0), player);
-    LOG(INFO) << "Player " << player->getId() << " requisitioned " << item.name << " for " << item.cost << " standing";
+    LOG(INFO) << "Player " << player->getId() << " requisitioned " << item.name << " for " << cost << " standing";
 }
 
 void FactionManager::askOvert(PlayerObject* player)
@@ -493,6 +507,8 @@ void FactionManager::awardKill(PlayerObject* player, CreatureObject* npc, float 
     const int32 penalty = static_cast<int32>(points * mSettings.lossRatio + 0.5f);
     adjustStanding(player, other, points);
     adjustStanding(player, side, -penalty);
+    // A blow for the other side in the war here.
+    addWarScore(other, points);
 }
 
 int32 FactionManager::adjustStanding(PlayerObject* player, const std::string& faction, int32 points)
@@ -564,6 +580,7 @@ void FactionManager::process()
         return;
     }
     mLastProcess = now;
+    _processWar(now);
     const PlayerAccMap* players = gWorldManager->getPlayerAccMap();
     for (PlayerAccMap::const_iterator it = players->begin(); it != players->end(); ++it)
     {
@@ -571,6 +588,88 @@ void FactionManager::process()
         {
             applyDue(player);
         }
+    }
+}
+
+void FactionManager::addWarScore(const std::string& side, double points)
+{
+    if (points <= 0)
+    {
+        return;
+    }
+    if (side == "imperial")
+    {
+        mWarImperial += points;
+    }
+    else if (side == "rebel")
+    {
+        mWarRebel += points;
+    }
+    else
+    {
+        return;
+    }
+    mWarDirty = true;
+}
+
+float FactionManager::warBalance() const
+{
+    // RECONSTRUCTED: 1000 points of padding, so a few kills on a quiet
+    // planet don't swing it.
+    return static_cast<float>((mWarRebel - mWarImperial) / (mWarRebel + mWarImperial + 1000.0));
+}
+
+std::string FactionManager::newsFeed() const
+{
+    const uint32 zone = gWorldManager->getZoneId();
+    return zone == 5 ? "naboo" : zone == 0 ? "corellia" : "general";
+}
+
+std::string FactionManager::warHeadline() const
+{
+    // The client's headlines: even, or the Rebellion winning or losing in
+    // four steps (headline_<feed>_rebel_winning_1 ... _4).
+    const float balance = warBalance();
+    const float lead = std::fabs(balance);
+    if (lead < 0.1f)
+    {
+        return "headline_" + newsFeed() + "_equal";
+    }
+    const int step = std::min(4, 1 + static_cast<int>((lead - 0.1f) / 0.225f));
+    return "headline_" + newsFeed() + (balance > 0 ? "_rebel_winning_" : "_rebel_losing_") + std::to_string(step);
+}
+
+int32 FactionManager::perkCost(const std::string& side, int32 cost) const
+{
+    // Publish 14: "Items on a planet you are losing now cost more"; how
+    // much is RECONSTRUCTED (warPriceRise at the worst).
+    const float balance = side == "rebel" ? warBalance() : -warBalance();
+    const float losing = std::max(0.0f, -balance);
+    return static_cast<int32>(cost * (1.0f + mSettings.warPriceRise * losing) + 0.5f);
+}
+
+void FactionManager::_processWar(uint64 now)
+{
+    // The scores fade each hour, so the war can turn; saved every minute
+    // when they changed.
+    if (!mLastWarFade)
+    {
+        mLastWarFade = now;
+    }
+    if (now - mLastWarFade >= 3600000)
+    {
+        mLastWarFade = now;
+        mWarImperial *= mSettings.warFadePerHour;
+        mWarRebel *= mSettings.warFadePerHour;
+        mWarDirty = true;
+    }
+    if (mWarDirty && now - mLastWarSave >= 60000)
+    {
+        mLastWarSave = now;
+        mWarDirty = false;
+        mDatabase->executeAsyncSql("INSERT INTO " + std::string(mDatabase->galaxy()) + ".gcw_score (planet_id, imperial, rebel) VALUES ("
+                                   + std::to_string(gWorldManager->getZoneId()) + ", " + std::to_string(mWarImperial) + ", "
+                                   + std::to_string(mWarRebel) + ") ON DUPLICATE KEY UPDATE imperial = VALUES(imperial), rebel = VALUES(rebel)");
     }
 }
 

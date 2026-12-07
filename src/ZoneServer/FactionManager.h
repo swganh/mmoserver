@@ -75,6 +75,8 @@ public:
         bool   cloneOnLeave;    // cloning puts a member on leave (25 February 2005)
         float  trainingCost;    // standing a point of experience costs at training
         int32  missionPoints;   // standing a faction mission pays, per difficulty step
+        float  warFadePerHour;  // the share of the war score kept each hour
+        float  warPriceRise;    // requisition's rise on a planet a side is losing, at worst
     };
 
     static FactionManager* Instance() { return mSingleton; }
@@ -110,6 +112,18 @@ public:
     // client's Faction Item Requisition list of them; false if none.
     bool hasPerkItems(const std::string& faction, const std::string& category) const;
     bool openRequisition(PlayerObject* player, const std::string& category);
+
+    // The war's state on this zone's planet (gcw_score, migration 109): a
+    // side's deed adds to its score; the balance runs from -1 (the Empire
+    // ahead) to 1 (the Rebellion ahead).
+    void addWarScore(const std::string& side, double points);
+    float warBalance() const;
+    // The client's newsnet feed for this planet (naboo, corellia, general)
+    // and its headline key for the state (gcw.stf headline_<feed>_...).
+    std::string newsFeed() const;
+    std::string warHeadline() const;
+    // A requisition cost on this planet for a member of a side.
+    int32 perkCost(const std::string& side, int32 cost) const;
     // A player cloned: a member goes on leave (cloneOnLeave).
     void cloned(PlayerObject* player);
     void handleUIEvent(uint32 action, int32 element, BString inputStr = "", UIWindow* window = nullptr) override;
@@ -177,6 +191,12 @@ private:
         int32       cost;
     };
     std::vector<PerkItem>                   mPerkItems;
+    double                                  mWarImperial = 0;
+    double                                  mWarRebel = 0;
+    bool                                    mWarDirty = false;
+    uint64                                  mLastWarSave = 0;
+    uint64                                  mLastWarFade = 0;
+    void _processWar(uint64 now);
     std::map<uint64, std::vector<size_t>>   mRequisitionChoices;
     void _handleRequisition(PlayerObject* player, uint32 action, int32 element);
     void _handleTraining(PlayerObject* player, uint32 action, int32 element, BString inputStr, uint32 windowType);

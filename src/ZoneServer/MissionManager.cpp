@@ -699,6 +699,7 @@ void MissionManager::missionComplete(PlayerObject* player, MissionObject* missio
     if (!mission->getFaction().empty() && gFactionManager)
     {
         gFactionManager->adjustStanding(player, mission->getFaction(), mission->getFactionPoints());
+        gFactionManager->addWarScore(mission->getFaction(), mission->getFactionPoints());
     }
     else
     {

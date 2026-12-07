@@ -157,6 +157,39 @@ Where: the base data's 29 recruiters. The Imperial fort at Bestine's south
 edge (about -1138, -3891; building 1279918) has none in the base data,
 though players remember one or two there; to add once someone places them.
 
+## The war's status
+
+`/gcwStatus` (gcw.stf): "To see the status of the Galactic Civil War,
+either talk to your local factional recruiter, or read the newsnet
+terminals in your nearest starport." Each planet's zone keeps a score for
+each side (`gcw_score`, migration 109): a kill of a side's NPC adds the
+standing it paid to the other side's score, a faction mission its standing
+to its side's. The scores fade by `factionWarFadePerHour` (0.99 an hour,
+about half in three days; RECONSTRUCTED) so the war can turn, and are saved
+every minute.
+
+- **Newsnet terminals** (the base data's 14: Tatooine 6, Corellia 8): using
+  one shows the planet's paper (gcw.stf `naboo_newsnet_name`,
+  `corellia_newsnet_name`, `general_newsnet_name` elsewhere) with the
+  headline for the state: even (`headline_<feed>_equal`) or the Rebellion
+  winning or losing in four steps (`_rebel_winning_1` ... `_4`). The
+  balance is (Rebel - Imperial) / (both + 1000); even under 0.1, then a
+  step each 0.225 (RECONSTRUCTED).
+- **Requisition prices** follow it: "Items on a planet you are losing now
+  cost more" (Publish 14, 9 March 2005); by up to `factionWarPriceRise`
+  (30%, RECONSTRUCTED; the 12 August 2003 notes' 30% went the other way,
+  the bug Publish 14 fixed).
+- Not yet: the 12 August 2003 notes' 15% more experience for the side
+  winning (whether it lasted to Publish 14 is unknown), the recruiters
+  telling the state, PvP kills and bases counting.
+
+```
+# The share of the war score kept each hour, and requisition's rise at the
+# worst on a planet a side is losing (both reconstructed).
+factionWarFadePerHour = 0.99
+factionWarPriceRise = 0.3
+```
+
 ## City garrisons
 
 Publish 6, "The Imperial Crackdown" (11 February 2004): "The Empire will

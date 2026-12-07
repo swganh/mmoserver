@@ -31,6 +31,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "BazaarTerminal.h"
 #include "CharacterBuilderTerminal.h"
 #include "CloningTerminal.h"
+#include "NewsnetTerminal.h"
 #include "ElevatorTerminal.h"
 #include "InsuranceTerminal.h"
 #include "MissionTerminal.h"
@@ -190,7 +191,6 @@ Terminal* TerminalFactory::_createTerminal(DatabaseResult* result)
     {
     case TanType_HQTerminal:
     case TanType_SpaceTerminal:
-    case TanType_NewsNetTerminal:
     case TanType_BestineQuest1Terminal:
     case TanType_BestineQuest2Terminal:
     case TanType_BallotBoxTerminal:
@@ -305,6 +305,17 @@ Terminal* TerminalFactory::_createTerminal(DatabaseResult* result)
         terminal = new BazaarTerminal();
         terminal->setTangibleType(tanType);
         result->getNextRow(mBazaarMainDataBinding,(void*)terminal);
+        terminal->setLoadState(LoadState_Loaded);
+    }
+    break;
+
+    case TanType_NewsNetTerminal:
+    {
+        // The war's status (docs/FACTIONS.md): the generic terminal's
+        // columns, the cloning terminal's binding.
+        terminal = new NewsnetTerminal();
+        terminal->setTangibleType(tanType);
+        result->getNextRow(mCloningMainDataBinding,(void*)terminal);
         terminal->setLoadState(LoadState_Loaded);
     }
     break;

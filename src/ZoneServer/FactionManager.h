@@ -138,7 +138,7 @@ public:
     int32 adjustStanding(PlayerObject* player, const std::string& faction, int32 points);
 
     // Applies timed changes that are due, for the players in the zone
-    // (from the world's 1 s update; works every 10 s).
+    // (from the world's 1 s update; every second).
     void process();
     // Applies a player's due change (also on login).
     void applyDue(PlayerObject* player);

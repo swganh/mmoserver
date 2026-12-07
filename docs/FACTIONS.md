@@ -83,8 +83,8 @@ the other perks (p. 166), and a member must keep the 200 (*An Empire
 Divided*, p. 380). Each change is saved at
 once (`character_faction_status`, `character_attributes.faction_id`) and
 shown to the player and everyone around; a timed change waits in
-`pending_change` (1 covert, 2 resign, 3 overt) / `pending_at` and is applied when due (checked every 10
-seconds, and when the player next talks to a recruiter).
+`pending_change` (1 covert, 2 resign, 3 overt) / `pending_at` and is applied when due (checked every
+second, and when the player next talks to a recruiter).
 
 Settings (the zone's config, e.g. `general.cfg`):
 

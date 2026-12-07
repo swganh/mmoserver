@@ -59,7 +59,9 @@ namespace {
 // How far a status change is shown around a player: the players and
 // faction NPCs they can see.
 const float kRefreshRange = 256.0f;
-const uint64 kProcessIntervalMs = 10000;
+// Due changes (back to covert in 30 s, overt in 5 min) are looked for every
+// second, so they come when the client said they would.
+const uint64 kProcessIntervalMs = 1000;
 
 std::wstring factionName(const std::string& faction)
 {

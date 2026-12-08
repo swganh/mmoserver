@@ -178,6 +178,8 @@ void LootManager::dropLoot(AttackableCreature* creature)
             {
                 NonPersistentItemFactory::Instance()->requestObject(inventory, type, gWorldManager->getRandomNpId());
                 ++dropped;
+                LOG(INFO) << "Loot: " << creature->getSpeciesString().getAnsi() << " " << creature->getId()
+                          << " drops item type " << type << " (" << rule.pool << ")";
             }
             chance = rule.chanceMore;
         }

@@ -59,6 +59,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include <cstring>
 #include "NpcManager.h"
 #include "LairObject.h"
+#include "LootManager.h"
 
 using ::common::IEventPtr;
 using ::common::EventDispatcher;
@@ -1072,6 +1073,11 @@ void CreatureObject::die(uint64 killerId)
             // A lair in waves hears of the death now, not when the corpse goes.
             if (AttackableCreature* creature = dynamic_cast<AttackableCreature*>(npc))
             {
+                // Its loot, into the corpse (LootManager).
+                if (gLootManager)
+                {
+                    gLootManager->dropLoot(creature);
+                }
                 if (LairObject* lair = dynamic_cast<LairObject*>(gWorldManager->getObjectById(creature->getLairId())))
                 {
                     lair->creatureDied(getId());

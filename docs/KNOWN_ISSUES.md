@@ -1770,7 +1770,7 @@ as a decimal and rounded. To test: a krayt kills a player in a few hits.
 
 Confirmed on the VM (Nov 2026): a juvenile canyon krayt killed the player.
 
-### 62. A looted corpse stays its full 3-5 minutes — open, with looting
+### 62. A looted corpse stays its full 3-5 minutes — loot added, to test
 
 Seen at Fort Tusken (Nov 2026): a creature's corpse lies 3-5 minutes after
 its death however it was looted (CreatureObject::die,
@@ -1779,6 +1779,24 @@ went, so the fort's next wave came minutes late. The waves are fixed: a
 lair in waves counts a death when it happens. Left for the looting work:
 pre-CU, a corpse looted empty went soon after; ours should too, so the
 area clears and lairs that replace their creatures do so sooner.
+
+Checked (Dec 2026): a corpse looted empty already goes 30 seconds later
+(the loot radial, loot all, the last item taken from its window); only an
+unlooted one stays 3-5 minutes. The kills at Fort Tusken were probably
+CSR /kills, never looted.
+
+Loot added (Dec 2026, migration 110, `tools/reference/loot_sql.py`, the
+`LootManager`): on death a creature's rules roll items from their pools
+into its corpse as temporary items (the unused `NonPersistentItemFactory`,
+its query fixed); looting one makes the real item. The items are the
+client's loot templates (`object/tangible/loot`, read by
+`tools/client/loot_templates.py`): humanoid NPCs drop junk (broken tools,
+odds and ends) and loot-kit parts (Publish 11.3); krayt dragons their
+bones and skulls; voritors, thunes and bols their skulls; Gungans their
+lances and signets; Jawas their beads. The sources name what dropped, not
+how often: the pools and chances are RECONSTRUCTED (`loot_pool_items`,
+`loot_rules`). Credits stay 10-34. To test: kill humanoid NPCs (the
+Bestine troopers, bandits) and look in their corpses; loot an item.
 
 ### 61. The vesp lair shows the default appearance box — fixed, to test
 

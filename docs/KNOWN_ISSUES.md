@@ -1778,7 +1778,7 @@ as a decimal and rounded. To test: a krayt kills a player in a few hits.
 
 Confirmed on the VM (Nov 2026): a juvenile canyon krayt killed the player.
 
-### 62. A looted corpse stays its full 3-5 minutes — loot added, to test
+### 62. A looted corpse stays its full 3-5 minutes — loot added, confirmed
 
 Seen at Fort Tusken (Nov 2026): a creature's corpse lies 3-5 minutes after
 its death however it was looted (CreatureObject::die,
@@ -1805,6 +1805,13 @@ lances and signets; Jawas their beads. The sources name what dropped, not
 how often: the pools and chances are RECONSTRUCTED (`loot_pool_items`,
 `loot_rules`). Credits stay 10-34. To test: kill humanoid NPCs (the
 Bestine troopers, bandits) and look in their corpses; loot an item.
+
+Confirmed on the VM (Dec 2026, Bestine troopers): items in the corpse with
+the client's names and descriptions, dragged into the inventory. Getting
+there fixed three faults of the never-used `NonPersistentItemFactory`
+path: the item came without a parent, was handed to the wrong
+`handleObjectReady` overload (dropped), and was placed in the world
+through the corpse's unregistered inventory (a crash).
 
 ### 61. The vesp lair shows the default appearance box — fixed, to test
 

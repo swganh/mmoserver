@@ -165,14 +165,12 @@ void LootManager::dropLoot(AttackableCreature* creature)
     // "Capped the max number of components that can be found off a single
     // creature in loot at 10" (patch notes, 2003).
     uint32 dropped = 0;
-    uint32 matched = 0;
     for (const Rule& rule : mRules)
     {
         if (!_matches(rule, creature))
         {
             continue;
         }
-        ++matched;
         float chance = rule.chanceFirst;
         for (uint32 n = 0; n < rule.maxItems && dropped < 10 && roll() < chance; ++n)
         {
@@ -186,7 +184,4 @@ void LootManager::dropLoot(AttackableCreature* creature)
             chance = rule.chanceMore;
         }
     }
-    LOG(INFO) << "Loot: " << creature->getSpeciesString().getAnsi() << " " << creature->getId() << " died: humanoid "
-              << (creature->hasInternalAttribute("creature_humanoid") ? creature->getInternalAttribute<std::string>("creature_humanoid") : std::string("none"))
-              << ", " << matched << " rule(s) matched, " << dropped << " item(s)";
 }

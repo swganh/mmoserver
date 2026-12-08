@@ -102,6 +102,14 @@ void Inventory::handleObjectReady(Object* object,DispatchClient* client)
 		return;
 	}
 	
+	// A temporary item (a corpse's loot, NonPersistentItemFactory) comes
+	// without a parent: it is in this inventory, or the client puts it in
+	// the world and the loot window shows nothing.
+	if (!tangibleObject->getParentId())
+	{
+		tangibleObject->setParentId(this->getId());
+	}
+
 	// reminder: objects are owned by the global map, inventory only keeps references
 	addObjectSecure(object);
 

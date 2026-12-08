@@ -113,8 +113,11 @@ void Inventory::handleObjectReady(Object* object,DispatchClient* client)
 	// reminder: objects are owned by the global map, inventory only keeps references
 	addObjectSecure(object);
 
-	//initialize the Object and add it to the main Object map
-	gWorldManager->addObject(object);
+	//initialize the Object and add it to the main Object map; a creature's
+	// (corpse's) inventory isn't a world object itself, so its items are
+	// only registered (placing them in the world through it found no
+	// parent and crashed)
+	gWorldManager->addObject(object, gWorldManager->getObjectById(this->getId()) == NULL);
 
 	//let the containermanager take care of creation
 	gContainerManager->createObjectToRegisteredPlayers(this, object);

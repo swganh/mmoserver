@@ -30,6 +30,14 @@ zone-in 0x6B9E5323 of #7), so the client handles it alone and there is
 nothing for the server to answer; it may be the Publish 14 client's own
 behaviour. Exit closes the browser.
 
+### 67. A destroyed lair comes straight back — fixed, to test
+
+Seen Dec 2026 at the womp rat lairs: a destroyed lair's replacement was
+made at once and waited only the first-spawn delay of a zone start, at
+most `Lair_First_Spawn_Max_Minutes` (0 on a test server), so it came
+straight back. The replacement now waits the lair's own respawn delay
+(Tatooine's: 5 minutes) and up to as much again.
+
 ### 64. Tatooine crashed after a posture change (MessageFactory) — fixed, to test
 
 Seen Dec 2026: right after a radial use (`object_used menu_id=20`), the

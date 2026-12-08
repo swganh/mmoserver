@@ -5,6 +5,9 @@ vcpkg_installed/
 Debug/
 Release/
 data/heightmaps/
+# The client's floors and path graphs (data/navigation/README.md)
+data/navigation/*
+!data/navigation/README.md
 docs/latex/
 docs/html/
 ipch/

@@ -217,6 +217,8 @@ void ObjectControllerCommandMap::_registerCppHooks()
     mCommandMap.insert(std::make_pair(opOCstand, std::bind(&ObjectController::_handleStand, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
     mCommandMap.insert(std::make_pair(opOCprone, std::bind(&ObjectController::_handleProne, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
     mCommandMap.insert(std::make_pair(opOCkneel, std::bind(&ObjectController::_handleKneel, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
+    mCommandMap.insert(std::make_pair(opOCsetgodmode, std::bind(&ObjectController::_handleSetGodMode, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
+    mCommandMap.insert(std::make_pair(opOCgcwstatus, std::bind(&ObjectController::_handleGcwStatus, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
     mCommandMap.insert(std::make_pair(opOCrequestquestimersandcounters, std::bind(&ObjectController::_handleRequestQuestTimersAndCounters, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
     mCommandMap.insert(std::make_pair(opOCNPCConversationStart, std::bind(&ObjectController::_handleNPCConversationStart, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
     mCommandMap.insert(std::make_pair(opOCNPCConversationStop, std::bind(&ObjectController::_handleNPCConversationStop, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
@@ -492,6 +494,7 @@ void ObjectControllerCommandMap::_registerCppHooks()
     // admin profession
     mCommandMap.insert(std::make_pair(opOCAdminSysMsg, std::bind(&ObjectController::_handleAdminSysMsg, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
     mCommandMap.insert(std::make_pair(opOCAdminWarpSelf, std::bind(&ObjectController::_handleAdminWarpSelf, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
+    mCommandMap.insert(std::make_pair(opOCAdminKill, std::bind(&ObjectController::_handleAdminKill, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
     mCommandMap.insert(std::make_pair(opOCAdminBroadcast, std::bind(&ObjectController::_handleBroadcast, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
     mCommandMap.insert(std::make_pair(opOCAdminBroadcastPlanet, std::bind(&ObjectController::_handleBroadcastPlanet, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));
     mCommandMap.insert(std::make_pair(opOCAdminBroadcastGalaxy, std::bind(&ObjectController::_handleBroadcastGalaxy, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4)));

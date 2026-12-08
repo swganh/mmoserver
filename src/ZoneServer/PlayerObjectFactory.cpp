@@ -51,6 +51,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "DatabaseManager/DataBinding.h"
 
 #include "Utils/utils.h"
+#include "Common/FactionRules.h"
 
 //=============================================================================
 
@@ -515,7 +516,11 @@ void PlayerObjectFactory::requestObject(ObjectFactoryCallback* ofCallback,uint64
             "character_attributes.character_flags,character_biography.biography,character_attributes.states,characters.race_id,"
             "banks.planet_id,account.account_csr,character_attributes.group_id,characters.bornyear,"
             "character_matchmaking.match_1, character_matchmaking.match_2, character_matchmaking.match_3, character_matchmaking.match_4,"
-            "character_attributes.force_current,character_attributes.force_max,character_attributes.new_player_exemptions"
+            "character_attributes.force_current,character_attributes.force_max,character_attributes.new_player_exemptions,"
+            "COALESCE(character_csr_flags.npcs_ignore, 0),"
+            "COALESCE(character_faction_status.faction_status, 0),COALESCE(character_faction_status.faction_rank, 0),"
+            "COALESCE(character_faction_status.pending_change, 0),COALESCE(character_faction_status.pending_at, 0),"
+            "COALESCE(character_csr_flags.god_level, 1)"
             " FROM %s.characters"
             " INNER JOIN %s.account ON(characters.account_id = account.account_id)"
             " INNER JOIN %s.banks ON (%" PRIu64 " = banks.id)"
@@ -526,9 +531,11 @@ void PlayerObjectFactory::requestObject(ObjectFactoryCallback* ofCallback,uint64
             " INNER JOIN %s.faction ON (character_attributes.faction_id = faction.id)"
             " INNER JOIN %s.character_biography ON (characters.id = character_biography.character_id)"
             " INNER JOIN %s.character_matchmaking ON (characters.id = character_matchmaking.character_id)"
+            " LEFT JOIN %s.character_csr_flags ON (characters.id = character_csr_flags.character_id)"
+            " LEFT JOIN %s.character_faction_status ON (characters.id = character_faction_status.character_id)"
             " WHERE (characters.id = %" PRIu64 ");",
             mDatabase->galaxy(),mDatabase->galaxy(),mDatabase->galaxy(),id + BANK_OFFSET,mDatabase->galaxy(),mDatabase->galaxy(),mDatabase->galaxy(),
-            mDatabase->galaxy(),mDatabase->galaxy(),mDatabase->galaxy(),mDatabase->galaxy(), id);
+            mDatabase->galaxy(),mDatabase->galaxy(),mDatabase->galaxy(),mDatabase->galaxy(),mDatabase->galaxy(),mDatabase->galaxy(), id);
 
     mDatabase->executeSqlAsync(this,asyncContainer,sql);
 }
@@ -578,9 +585,14 @@ PlayerObject* PlayerObjectFactory::_createPlayer(DatabaseResult* result)
 
     playerObject->buildCustomization(playerObject->mCustomization);
 
-    playerObject->setFactionRank(0);
     // playerObject->setPvPStatus(16);
     playerObject->setPvPStatus(CreaturePvPStatus_Player);
+    // An overt faction member shows as one (docs/FACTIONS.md).
+    if (playerObject->getFactionStatus() == common::kFactionOvert
+            && common::IsFactionMember(playerObject->getFaction().getAnsi()))
+    {
+        playerObject->togglePvPStateOn(CreaturePvPStatus_Overt);
+    }
     playerObject->setSpeciesGroup("species");
     playerObject->setCL(0);
     playerObject->setPlayerObjId(playerObject->mId + 7);
@@ -703,7 +715,7 @@ PlayerObject* PlayerObjectFactory::_createPlayer(DatabaseResult* result)
 void PlayerObjectFactory::_setupDatabindings()
 {
     //player binding
-    mPlayerBinding = mDatabase->createDataBinding(185);
+    mPlayerBinding = mDatabase->createDataBinding(191);
     mPlayerBinding->addField(DFT_uint64,offsetof(PlayerObject,mId),8,0);
     mPlayerBinding->addField(DFT_uint64,offsetof(PlayerObject,mParentId),8,1);
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mAccountId),4,2);
@@ -745,6 +757,12 @@ void PlayerObjectFactory::_setupDatabindings()
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mHam.mCurrentForce),4,187);
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mHam.mMaxForce),4,188);
     mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mNewPlayerExemptions),1,189);		 //39
+    mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mNpcsIgnore),1,190);
+    mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mFactionStatus),1,191);
+    mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mFactionRank),1,192);
+    mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mFactionPending),1,193);
+    mPlayerBinding->addField(DFT_uint64,offsetof(PlayerObject,mFactionPendingAt),8,194);
+    mPlayerBinding->addField(DFT_uint8,offsetof(PlayerObject,mGodLevel),1,195);
 
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mHam.mHealth.mMaxHitPoints),4,132);
     mPlayerBinding->addField(DFT_uint32,offsetof(PlayerObject,mHam.mStrength.mMaxHitPoints),4,133);
@@ -783,7 +801,7 @@ void PlayerObjectFactory::_setupDatabindings()
         mPlayerBinding->addField(DFT_uint16,offsetof(PlayerObject,mCustomization)+(i*2),2,i + 17);//+113 = 183
 
     mPlayerBinding->addField(DFT_uint16,offsetof(PlayerObject,mCustomization[171]),2,130);
-    mPlayerBinding->addField(DFT_uint16,offsetof(PlayerObject,mCustomization[172]),2,131);				   //185
+    mPlayerBinding->addField(DFT_uint16,offsetof(PlayerObject,mCustomization[172]),2,131);				   //190 (with npcs_ignore, faction status, rank and pending change)
 
     //hair binding
     mHairBinding = mDatabase->createDataBinding(3);

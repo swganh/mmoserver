@@ -18,6 +18,8 @@ original game used. `tools/client/` reads them:
 | `skills_compare.py <skill/skills.iff> [--sql]` | compares the client's skill table (Publish 14) with the database's skills; `--sql` writes the fix (as `008_skills_from_client.sql`) |
 | `../reference/specials_vs_client.py <cmd_d.txt>` | compares the special moves table (An Empire Divided) with the client's command descriptions (`string/en/cmd_d.stf` through `stf.py`); the contradictions became migration 013 |
 | `commands_compare.py <command/command_table.iff> [--sql]` | compares the client's command table (Publish 14) with `command_table`: default times, combat queue use; `--sql` writes the fix (as `009_commands_from_client.sql`) |
+| `faction_ranks_sql.py <datatables/faction/rank.iff>` | writes the faction ranks table, each rank's promotion cost (as `099_faction_ranks.sql`); a server tunes the costs in the table |
+| `../reference/garrisons_sql.py` | writes the city garrisons (as `107_garrisons.sql`): the base data's Crackdown NPCs as guard posts, with the 2004 guide's stats (pp. 186-193) and the reconstructed Rebel ones |
 | `tre.py list <client folder> [pattern]`, `tre.py extract <client folder> <pattern> <out folder>` | reads the client's `.tre` archives directly (the archive loaded last wins, by the `.cfg` search order); `--archives <list>` reads only the archives in a list file (in its order) or a client `.cfg` (by its searchTree priorities), e.g. `publish14_archives.txt`, the 50 archives of the Publish 14 client with Jump to Lightspeed; `extract` writes the matching files to a folder outside the repository, for the other tools |
 | `jtl_inventory.py <client folder> [--archives <list>]` | lists the Jump to Lightspeed content in the client as Markdown: space zones, ship and component templates, schematics, datatables with row counts and columns, strings (for `docs/JTL.md`) |
 
@@ -53,13 +55,22 @@ Introduction 5-16, Combat 65-86, Professions 105-320 (Brawler 123,
 Marksman 140), Planets 321-376 (Tatooine 324), PvP 377-386, Weapons table
 388, Armor table 394, Creature tables 396-483.
 
+## The swganh wiki
+
+wiki.swganh.org, the SWGANH developers' wiki, compiled from the live game,
+the guides and players' screenshots, is an approved source: patch notes,
+places, and the NPC example pages (with their HAM, damage, armour). Cite
+the page and its revision (`oldid`). Its stat pages rarely say which
+publish they describe; say so where it matters.
+
 ## Transcribed reference data
 
 `mmoserverdb/reference/` holds the guides' tables in our own columns, one
 row per entry with its printed page, for migrations to take values from:
 `prima_ed/` (An Empire Divided: weapons, armour, specials, a few
 creatures) and `prima_2004/` (the 2004 guide's creature, droid and NPC
-tables, read from the PDF by `tools/reference/prima2004_tables.py`). Each
+tables, read from the PDF by `tools/reference/prima2004_tables.py`), and
+`swganh_wiki/` (the wiki's Tusken pages). Each
 folder's README says what was transcribed and how it was checked.
 
 ## Citing

@@ -26,6 +26,18 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "ZoneServer/AttackableCreature.h"
+#include "ZoneServer/Faction.h"
+#include <algorithm>
+#include <sstream>
+
+#include <cstdlib>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "NetworkManager/Message.h"
+#include "NetworkManager/MessageFactory.h"
+#include "ZoneServer/ZoneOpcodes.h"
 
 #include "Utils/rand.h"
 
@@ -33,6 +45,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "ZoneServer/CellObject.h"
 #include "ZoneServer/ContainerManager.h"
+#include "ZoneServer/Heightmap.h"
 #include "ZoneServer/Inventory.h"
 #include "ZoneServer/LairObject.h"
 #include "ZoneServer/NpcManager.h"
@@ -636,8 +649,13 @@ void AttackableCreature::handleEvents()
 
 namespace {
 // Players this close wake a creature up (it roams, and an aggressive one
-// watches for players in its attack range).
-const float kNoticeRange = 64.0f;
+// watches for players in its attack range): the players' viewing range
+// (Zone_Player_ViewingRange, 128 m), so a creature a player can see moves.
+// At 64 m, those seen further off stood still.
+float noticeRange()
+{
+    return static_cast<float>(gWorldConfig->getPlayerViewingRange());
+}
 // How far from home a creature follows a target when it has no stalking
 // distance of its own, in metres.
 const float kDefaultLeash = 64.0f;
@@ -681,6 +699,15 @@ void AttackableCreature::_think(void)
         if (target && !target->isDead() && !target->isIncapacitated()
                 && checkDefenderList(target->getId()) && _withinLeash(target))
         {
+            // Out of reach with nowhere further to go (a rancor at its leash,
+            // shot at from 60 m): turn on the nearest enemy it can reach.
+            if (!_inReach(target) && glm::distance(mPosition, getHomePosition()) >= _leash() - 2.0f)
+            {
+                if (CreatureObject* closer = _nearestReachable())
+                {
+                    setTarget(closer->getId());
+                }
+            }
             return;
         }
         // A killer deathblows the player it incapacitated; others leave
@@ -723,11 +750,40 @@ void AttackableCreature::_think(void)
         }
     }
 
-    bool playersNear = _nearestPlayer(kNoticeRange) != NULL;
+    // The civil war: a side's NPCs attack the other side's members, covert
+    // or overt, who come as close (docs/FACTIONS.md).
+    if (mCombatState != State_CombatReady && common::IsFactionMember(getFaction().getAnsi()))
+    {
+        if (PlayerObject* enemy = _nearestPlayer(getAttackRange(), false, true))
+        {
+            _startFight(enemy->getId());
+            return;
+        }
+    }
+
+    bool playersNear = _nearestPlayer(noticeRange(), true) != NULL;
+
+    // A battle: attack the nearest enemy (lair_enemies) in sight, while
+    // players are near to see it (those NPCs ignore count: they watch).
+    // With none, the battlefield rests as other creatures do.
+    if (playersNear && !mEnemySocialGroups.empty() && mCombatState != State_CombatReady)
+    {
+        if (AttackableCreature* enemy = _nearestEnemy(noticeRange()))
+        {
+            _startFight(enemy->getId());
+            return;
+        }
+    }
     if (mCombatState == State_Idle && playersNear)
     {
         mCombatState = State_Alerted;
         setAiState(NpcIsReady);
+        // First wander within a few seconds of waking (then every 30-45 s),
+        // so a player who arrives sees the creatures move.
+        if (isRoaming() && getRoamingSteps() <= 0)
+        {
+            SetReadyDelay(1 + gRandom->getRand() % 8);
+        }
     }
     else if (mCombatState == State_Alerted && !playersNear && getRoamingSteps() == 0)
     {
@@ -742,7 +798,7 @@ void AttackableCreature::_think(void)
     }
 }
 
-PlayerObject* AttackableCreature::_nearestPlayer(float range)
+PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnored, bool factionEnemiesOnly)
 {
     ObjectSet inRange;
     gSpatialIndexManager->getObjectsInRange(this, &inRange, ObjType_Player, range, true);
@@ -752,14 +808,47 @@ PlayerObject* AttackableCreature::_nearestPlayer(float range)
     for (ObjectSet::iterator it = inRange.begin(); it != inRange.end(); ++it)
     {
         PlayerObject* player = dynamic_cast<PlayerObject*>(*it);
-        if (!player || !player->isConnected() || player->isDead() || player->isIncapacitated())
+        if (!player || !player->isConnected() || player->isDead() || player->isIncapacitated()
+                || ((player->isIgnoredByNpcs() || player->isGod()) && !includeIgnored) || !_sameBuilding(player)
+                || (factionEnemiesOnly && !areFactionEnemies(this, player)))
         {
             continue;
         }
-        float distance = glm::distance(mPosition, player->mPosition);
+        // World positions: a creature or player may be in a cell.
+        float distance = glm::distance(getWorldPosition(), player->getWorldPosition());
         if (distance <= nearestDistance)
         {
             nearest = player;
+            nearestDistance = distance;
+        }
+    }
+    return nearest;
+}
+
+AttackableCreature* AttackableCreature::_nearestEnemy(float range)
+{
+    ObjectSet inRange;
+    gSpatialIndexManager->getObjectsInRange(this, &inRange, ObjType_Creature | ObjType_NPC, range, true);
+
+    AttackableCreature* nearest = NULL;
+    float nearestDistance = range;
+    for (Object* object : inRange)
+    {
+        AttackableCreature* other = dynamic_cast<AttackableCreature*>(object);
+        if (!other || other == this || !other->isSpawned() || other->isDead() || other->isIncapacitated()
+                || !_sameBuilding(other)
+                || std::find(mEnemySocialGroups.begin(), mEnemySocialGroups.end(), other->getSocialGroup()) == mEnemySocialGroups.end()
+                // Only one it would keep fighting: an enemy past its leash was
+                // picked, dropped at once and picked again every tick, each
+                // time telling the players around (a flood that dropped one).
+                || !_withinLeash(other))
+        {
+            continue;
+        }
+        float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
+        if (distance <= nearestDistance)
+        {
+            nearest = other;
             nearestDistance = distance;
         }
     }
@@ -787,6 +876,16 @@ float AttackableCreature::_leash(void) const
 
 bool AttackableCreature::_withinLeash(CreatureObject* target) const
 {
+    if (mFixedInPlace)
+    {
+        // It does not move: the target within reach of where it stands, and
+        // in the same building if it is in one.
+        if (!_sameBuilding(target))
+        {
+            return false;
+        }
+        return glm::distance(getWorldPosition(), target->getWorldPosition()) <= _leash() + getWeaponMaxRange();
+    }
     return glm::distance(getHomePosition(), target->mPosition) <= _leash() + getWeaponMaxRange();
 }
 
@@ -838,6 +937,14 @@ void AttackableCreature::assistPack(uint64 targetId)
     if (!target || target->isDead() || target->isIncapacitated() || !_withinLeash(target))
     {
         return;
+    }
+    // A CSR ignored by NPCs fights only what it attacks.
+    if (PlayerObject* player = dynamic_cast<PlayerObject*>(target))
+    {
+        if (player->isIgnoredByNpcs() || player->isGod())
+        {
+            return;
+        }
     }
     LOG(INFO) << "Creature " << getId() << " (" << mSocialGroup << ") assists its pack against " << targetId;
     // The pack's members answer the call; they don't call again.
@@ -892,6 +999,70 @@ void AttackableCreature::_walkTo(const glm::vec3& destination, float speed, uint
     enableHoming();
 }
 
+// A creature in a cave or bunker sees only who is in the same building:
+// the server has no walls, and distance alone let it shoot through rock at
+// players outside. Outdoors, everyone counts.
+bool AttackableCreature::_sameBuilding(const Object* other) const
+{
+    if (getParentId() == 0)
+    {
+        return true;
+    }
+    return other->getParentId() != 0 && other->getRootParent() == getRootParent();
+}
+
+bool AttackableCreature::_inReach(CreatureObject* other) const
+{
+    return glm::distance(getWorldPosition(), other->getWorldPosition()) <= getWeaponMaxRange();
+}
+
+// The nearest creature or player it can reach now: one already fighting it
+// (its defenders), or in a battle an enemy close by.
+CreatureObject* AttackableCreature::_nearestReachable(void)
+{
+    CreatureObject* nearest = NULL;
+    float nearestDistance = getWeaponMaxRange();
+    for (uint64 id : *getDefenders())
+    {
+        CreatureObject* other = dynamic_cast<CreatureObject*>(gWorldManager->getObjectById(id));
+        if (!other || other->isDead() || other->isIncapacitated())
+        {
+            continue;
+        }
+        float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
+        if (distance <= nearestDistance)
+        {
+            nearest = other;
+            nearestDistance = distance;
+        }
+    }
+    if (!nearest && !mEnemySocialGroups.empty())
+    {
+        if (AttackableCreature* enemy = _nearestEnemy(getWeaponMaxRange()))
+        {
+            NpcManager::Instance()->engage(this, enemy->getId());
+            nearest = enemy;
+        }
+    }
+    return nearest;
+}
+
+// A world position in this creature's cell's coordinates: the inverse of
+// Object::getWorldPosition (the building's angle A; a cell offset at angle
+// phi = atan2(x, z) lies in the world at angle pi - A + phi).
+glm::vec3 AttackableCreature::_worldToCell(const glm::vec3& world) const
+{
+    const Object* root = getRootParent();
+    if (root == this)
+    {
+        return world;
+    }
+    glm::vec3 d = world - root->mPosition;
+    float length = std::sqrt(d.x * d.x + d.z * d.z);
+    float phi = std::atan2(d.x, d.z) + glm::angle(root->mDirection) - 3.14159265f;
+    return glm::vec3(std::sin(phi) * length, d.y, std::cos(phi) * length);
+}
+
 void AttackableCreature::_chase(void)
 {
     CreatureObject* target = dynamic_cast<CreatureObject*>(getTarget());
@@ -900,6 +1071,39 @@ void AttackableCreature::_chase(void)
         return;
     }
     glm::vec3 toTarget = target->mPosition - mPosition;
+    if (mFixedInPlace)
+    {
+        // It stands its ground: it turns to face the target and fights from
+        // there. Its facing is in its own cell's coordinates: a target in the
+        // same cell is there already; one elsewhere is brought into them.
+        if (getParentId() != 0 && target->getParentId() != getParentId())
+        {
+            toTarget = _worldToCell(target->getWorldPosition()) - mPosition;
+        }
+        if (std::abs(toTarget.x) + std::abs(toTarget.z) < 0.01f)
+        {
+            return;
+        }
+        glm::quat before = mDirection;
+        setDirection(toTarget.x, toTarget.z);
+        // Tell the players around when it has turned (a moving creature's
+        // position updates carry its facing; this one does not move).
+        if (std::abs(before.y - mDirection.y) + std::abs(before.w - mDirection.w) > 0.05f
+                && !getRegisteredWatchers()->empty())
+        {
+            if (getParentId())
+            {
+                gMessageLib->sendDataTransformWithParent053(this);
+                gMessageLib->sendUpdateTransformMessageWithParent(this);
+            }
+            else
+            {
+                gMessageLib->sendDataTransform053(this);
+                gMessageLib->sendUpdateTransformMessage(this);
+            }
+        }
+        return;
+    }
     toTarget.y = 0;
     float distance = glm::length(toTarget);
     if (distance < 0.01f)
@@ -1283,6 +1487,30 @@ void AttackableCreature::setupStalking(uint64 updatePeriodTime)
 //	Setup a new roaming sequence.
 //
 
+namespace {
+// Whether the straight walk from one spot to another crosses water (the
+// heightmap's water bit, sampled every 2 m): a creature walks in a line, so
+// two spots on land can have a pond between them (KNOWN_ISSUES #59).
+bool walkCrossesWater(const glm::vec3& from, const glm::vec3& to)
+{
+    if (!gHeightmap)
+    {
+        return false;
+    }
+    const float length = glm::distance(glm::vec2(from.x, from.z), glm::vec2(to.x, to.z));
+    const uint32 samples = static_cast<uint32>(length / 2.0f) + 1;
+    for (uint32 i = 1; i <= samples; ++i)
+    {
+        const float t = static_cast<float>(i) / static_cast<float>(samples);
+        if (gHeightmap->isWater(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+}
+
 void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
 {
     //We can't setup roaming on the tutorial! (NO HEIGHTMAP!)
@@ -1306,6 +1534,21 @@ void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
         enableHoming();
         SetReadyDelay(1);	// Want to start the homing asap.
         destination = getRandomPosition(getHomePosition(), 2*maxRangeX, 2*maxRangeZ);
+
+        // Not into water on the way home either (KNOWN_ISSUES #59); home
+        // itself was checked when the creature spawned.
+        // A creature already in water (it chased someone in) just heads home.
+        const bool inWater = gHeightmap && gHeightmap->isWater(mPosition.x, mPosition.z);
+        for (uint32 tries = 0; gHeightmap && (gHeightmap->isWater(destination.x, destination.z)
+                || (!inWater && walkCrossesWater(mPosition, destination))); tries++)
+        {
+            if (tries >= 100)
+            {
+                destination = getHomePosition();
+                break;
+            }
+            destination = getRandomPosition(getHomePosition(), 2*maxRangeX, 2*maxRangeZ);
+        }
     }
     else
     {
@@ -1314,8 +1557,14 @@ void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
         destination2.x = destination.x;
         destination2.y = destination.z;
 
+        // Not into water (KNOWN_ISSUES #59): a lair on a shore sent its
+        // creatures wandering into the lake.
         uint32 sentinel = 0;
-        while (glm::distance(homePosition, destination2) > getRoamingDistanceMax())
+        // Nor across it on the way, unless already in it (then out to land).
+        const bool inWater = gHeightmap && gHeightmap->isWater(mPosition.x, mPosition.z);
+        while (glm::distance(homePosition, destination2) > getRoamingDistanceMax()
+                || (gHeightmap && gHeightmap->isWater(destination.x, destination.z))
+                || (!inWater && walkCrossesWater(mPosition, destination)))
         {
             destination = getRandomPosition(mPosition, 2*maxRangeX, 2*maxRangeZ);
             destination2.x = destination.x;
@@ -1588,10 +1837,20 @@ void AttackableCreature::respawn(void)
 
     // Let us get the spawn point. It's 0 - maxSpawnDistance (2D) meters from the lair.
     float maxSpawnDistance = parent->getMaxSpawnDistance();
-    if (maxSpawnDistance != 0.0)
+    if (static_cast<int32>(maxSpawnDistance + maxSpawnDistance) > 0)
     {
-        position.x = (position.x - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
-        position.z = (position.z - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
+        // A spot around the lair, on land if there is one (a lair on a shore
+        // spawned its creatures in the lake, KNOWN_ISSUES #59).
+        const glm::vec3 centre = position;
+        for (int attempt = 0; attempt < 10; ++attempt)
+        {
+            position.x = (centre.x - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
+            position.z = (centre.z - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
+            if (this->getParentId() != 0 || !gHeightmap || !gHeightmap->isWater(position.x, position.z))
+            {
+                break;
+            }
+        }
 
         // Give them a random dir.
         this->setRandomDirection();
@@ -1601,7 +1860,12 @@ void AttackableCreature::respawn(void)
         // Use the supplied direction?
         this->mDirection = getSpawnDirection();
     }
-    if (this->getParentId() == 0)
+    // In a cave or bunker, or at a lair's own height (a catwalk): the lair's
+    // height, and the creature stays where it is (no roaming or chasing:
+    // the server has no walls or floors to keep it inside).
+    LairObject* lair = dynamic_cast<LairObject*>(parent);
+    mFixedInPlace = (this->getParentId() != 0) || (lair && lair->keepsHeight());
+    if (!mFixedInPlace)
     {
         // Heightmap only works outside.
         position.y = this->getHeightAt2DPosition(position.x, position.z, true);
@@ -1616,7 +1880,10 @@ void AttackableCreature::respawn(void)
 
     if (this->hasInternalAttribute("creature_damage_min"))
     {
-        int32 minDamage = this->getInternalAttribute<int32>("creature_damage_min");
+        // Read as a decimal: An Empire Divided prints some damage with
+        // decimals (1433.25), which failed as a whole number and left the
+        // creature hitting for 1 (KNOWN_ISSUES #56).
+        int32 minDamage = static_cast<int32>(this->getInternalAttribute<float>("creature_damage_min") + 0.5f);
         mMinDamage = minDamage;
     }
     else
@@ -1627,7 +1894,10 @@ void AttackableCreature::respawn(void)
 
     if (this->hasInternalAttribute("creature_damage_max"))
     {
-        int32 maxDamage = this->getInternalAttribute<int32>("creature_damage_max");
+        // Read as a decimal: An Empire Divided prints some damage with
+        // decimals (1433.25), which failed as a whole number and left the
+        // creature hitting for 1 (KNOWN_ISSUES #56).
+        int32 maxDamage = static_cast<int32>(this->getInternalAttribute<float>("creature_damage_max") + 0.5f);
         mMaxDamage = maxDamage;
     }
     else
@@ -1645,6 +1915,27 @@ void AttackableCreature::respawn(void)
     {
         //assert(false && "Missing creature damage max range attribute");
         mWeaponMaxRange = 4;
+    }
+
+    // An armed NPC (docs/SPAWNS.md, NPC camps): its template names the
+    // client weapon it carries (creature_weapon); it holds it from the
+    // start. The weapon decides the model in its hands and the attack
+    // animation; the damage stays the NPC's own (the guide's table), and
+    // its reach is creature_damage_max_range. The factory's spare weapon
+    // object is reused, so a respawn makes nothing new.
+    if (mPrimaryWeapon && this->hasInternalAttribute("creature_weapon"))
+    {
+        std::string model = this->getInternalAttribute<std::string>("creature_weapon");
+        uint32 group = WeaponGroup_1h;
+        if (model.find("/pistol/") != std::string::npos)         group = WeaponGroup_Pistol;
+        else if (model.find("/carbine/") != std::string::npos)   group = WeaponGroup_Carbine;
+        else if (model.find("/rifle/") != std::string::npos)     group = WeaponGroup_Rifle;
+        else if (model.find("/2h_sword/") != std::string::npos)  group = WeaponGroup_2h;
+        else if (model.find("/polearm/") != std::string::npos)   group = WeaponGroup_Polearm;
+        mPrimaryWeapon->setModelString(BString(model.c_str()));
+        mPrimaryWeapon->setGroup(group);
+        mPrimaryWeapon->setInternalAttribute("weapon_group", std::to_string(group));
+        equipPrimaryWeapon();
     }
 
     if (this->hasAttribute("creature_attack"))
@@ -1705,7 +1996,7 @@ void AttackableCreature::respawn(void)
     if (this->hasInternalAttribute("creature_is_roaming"))
     {
         bool isRoaming = this->getInternalAttribute<bool>("creature_is_roaming");
-        mIsRoaming = isRoaming;
+        mIsRoaming = isRoaming && !mFixedInPlace;
     }
     else
     {
@@ -1753,8 +2044,19 @@ void AttackableCreature::respawn(void)
         }
         else
         {
-            //assert(false && "Missing creature attack range attribute");
-            this->setAttackRange(15.0);
+            // An aggressive creature attacks a player who comes this close.
+            // Reconstructed (no source gives it; was 15 m, which let a
+            // player stand beside a krayt dragon): half the 64 m at which a
+            // creature notices players, and further for the great beasts
+            // seen from afar: half a metre a level above 40, to 64 m (a
+            // krayt dragon at level 100 or more; at 32 m it took a while to
+            // notice a player). creature_attack_range overrides it.
+            float attackRange = 32.0f;
+            if (getCL() > 40)
+            {
+                attackRange = std::min(64.0f, 32.0f + 0.5f * static_cast<float>(getCL() - 40));
+            }
+            this->setAttackRange(attackRange);
         }
     }
 
@@ -1859,8 +2161,9 @@ void AttackableCreature::respawn(void)
         }
         else
         {
-            //assert(false && "Missing creature stalking max distance");
-            mStalkerDistanceMax = 64.0;
+            // A stalker follows twice as far from home as other creatures
+            // (64 m, kDefaultLeash). Reconstructed: no source gives it.
+            mStalkerDistanceMax = 128.0;
         }
     }
 
@@ -1872,6 +2175,25 @@ void AttackableCreature::respawn(void)
     if (this->hasInternalAttribute("creature_social_group"))
     {
         mSocialGroup = this->getInternalAttribute<std::string>("creature_social_group");
+    }
+
+    // A battle: its lair's enemies (lair_enemies, social groups separated by
+    // commas), whom it attacks on sight as an aggressive creature does players.
+    mEnemySocialGroups.clear();
+    if (LairObject* battleLair = dynamic_cast<LairObject*>(gWorldManager->getObjectById(this->getLairId())))
+    {
+        if (battleLair->hasInternalAttribute("lair_enemies"))
+        {
+            std::stringstream enemies(battleLair->getInternalAttribute<std::string>("lair_enemies"));
+            std::string enemy;
+            while (std::getline(enemies, enemy, ','))
+            {
+                if (!enemy.empty())
+                {
+                    mEnemySocialGroups.push_back(enemy);
+                }
+            }
+        }
     }
     else
     {
@@ -2170,4 +2492,102 @@ float AttackableCreature::getMaxSpawnDistance(void)
     }
 
     return maxSpawnDistance;
+}
+
+//=============================================================================
+//
+// Examine (KNOWN_ISSUES #49). Pre-CU, a creature's examine window showed its
+// armour, Aggressive, Stalker, Tamable, hide and meat types, Deathblows,
+// Ferocity, Difficulty Level and two special attacks (a live-game screenshot
+// of an ancient reptilian flier), not its HAM, to-hit or the server's own
+// values. The keys are the client's attribute names; a value the template
+// lacks is left out, except the yes/no fields and the special attacks
+// ("---" for none), which the window always showed.
+//
+
+void AttackableCreature::sendAttributes(PlayerObject* playerObject)
+{
+    if (!playerObject || !playerObject->isConnected())
+    {
+        return;
+    }
+
+    std::vector<std::pair<std::string, std::string> > rows;
+    auto text = [this](const char* key) -> std::string {
+        return hasAttribute(key) ? getAttribute<std::string>(key) : std::string();
+    };
+    auto yesNo = [](bool yes) { return std::string(yes ? "Yes" : "No"); };
+
+    std::string armor = text("armor_rating");
+    rows.push_back(std::make_pair(std::string("armorrating"), armor.empty() ? std::string("None") : armor));
+
+    // Protections, effectiveness and vulnerabilities that are not zero.
+    static const char* const categories[] = {
+        "cat_armor_special_protection", "cat_armor_effectiveness", "cat_armor_vulnerability"
+    };
+    static const char* const kinds[] = {
+        "armor_eff_kinetic", "armor_eff_energy", "armor_eff_blast", "armor_eff_stun",
+        "armor_eff_elemental_heat", "armor_eff_elemental_cold", "armor_eff_elemental_acid",
+        "armor_eff_elemental_electrical", "armor_eff_restraint"
+    };
+    for (const char* category : categories)
+    {
+        for (const char* kind : kinds)
+        {
+            std::string key = std::string(category) + "." + kind;
+            std::string value = text(key.c_str());
+            float percent = value.empty() ? 0.0f : static_cast<float>(std::atof(value.c_str()));
+            if (percent != 0.0f)
+            {
+                char formatted[32];
+                snprintf(formatted, sizeof(formatted), "%.1f%%", percent);
+                rows.push_back(std::make_pair(key, std::string(formatted)));
+            }
+        }
+    }
+
+    std::string tamable = text("tamable");
+    rows.push_back(std::make_pair(std::string("aggro"), yesNo(mIsAgressive)));
+    rows.push_back(std::make_pair(std::string("stalking"), yesNo(mIsStalker)));
+    rows.push_back(std::make_pair(std::string("tamable"), yesNo(!tamable.empty() && tamable != "0")));
+
+    std::string hide = text("res_hide");
+    if (!hide.empty())
+    {
+        rows.push_back(std::make_pair(std::string("res_hide"), hide));
+    }
+    std::string meat = text("res_meat");
+    if (!meat.empty())
+    {
+        rows.push_back(std::make_pair(std::string("res_meat"), meat));
+    }
+
+    rows.push_back(std::make_pair(std::string("killer"), yesNo(mIsKiller)));
+
+    std::string ferocity = text("ferocity");
+    if (!ferocity.empty())
+    {
+        rows.push_back(std::make_pair(std::string("ferocity"), ferocity));
+    }
+
+    rows.push_back(std::make_pair(std::string("challenge_level"), std::to_string(getCL())));
+
+    std::string attack1 = text("spec_atk_1");
+    std::string attack2 = text("spec_atk_2");
+    rows.push_back(std::make_pair(std::string("spec_atk_1"), attack1.empty() ? std::string("---") : attack1));
+    rows.push_back(std::make_pair(std::string("spec_atk_2"), attack2.empty() ? std::string("---") : attack2));
+
+    gMessageFactory->StartMessage();
+    gMessageFactory->addUint32(opAttributeListMessage);
+    gMessageFactory->addUint64(getId());
+    gMessageFactory->addUint32(static_cast<uint32>(rows.size()));
+    for (const auto& row : rows)
+    {
+        gMessageFactory->addString(BString(row.first.c_str()));
+        BString value(row.second.c_str());
+        value.convert(BSTRType_Unicode16);
+        gMessageFactory->addString(value);
+    }
+    Message* message = gMessageFactory->EndMessage();
+    (playerObject->getClient())->SendChannelAUnreliable(message, playerObject->getAccountId(), CR_Client, 9);
 }

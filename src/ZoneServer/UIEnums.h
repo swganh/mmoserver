@@ -175,9 +175,18 @@ unsigned int
     SUI_Window_CharacterBuilder_ListBox_StateMenu,
     SUI_Window_CharacterBuilder_ListBox_PersonalFrogMenu,
     SUI_Window_CharacterBuilder_ListBox_TestKitMenu,
+    SUI_Window_CharacterBuilder_ListBox_WarpPlanetMenu,
+    SUI_Window_CharacterBuilder_ListBox_WarpDestinationMenu,
 
     //trade
-    SUI_Window_Trade_BankTip_ConfirmSurcharge
+    SUI_Window_Trade_BankTip_ConfirmSurcharge,
+
+    // the civil war (FactionManager)
+    SUI_Window_Faction_Overt_InputBox,
+    SUI_Window_Faction_Covert_InputBox,
+    SUI_Window_Faction_Training_ListBox,
+    SUI_Window_Faction_TrainingAmount_InputBox,
+    SUI_Window_Faction_Requisition_ListBox
 
 };
 

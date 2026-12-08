@@ -1489,8 +1489,10 @@ bool HandleBurstRun(Object* object, Object* target, Message* message, ObjectCont
     //Send the burst run system message to the player
     gMessageLib->SendSystemMessage(L"You run as hard as you can!", player);
 
-    //Now send the burst run combat spam message to InRange
-    gMessageLib->sendCombatSpam(player, player, 0, "cbt_spam", "burstrun_start");
+    // The players around see it in their combat log ("%TU puts on a sudden
+    // burst of speed!"); the runner has had its own line above, and the
+    // third-person one gave its client "NO GRAMMAR DATA".
+    gMessageLib->sendCombatSpam(player, player, 0, "cbt_spam", "burstrun_start", NULL, 0, L"", false);
 
     // Duration of the burst run effect in seconds.
     uint32_t effect_duration_sec = gWorldConfig->getConfiguration<uint32_t>("Player_BurstRun_Time", 60);
@@ -1512,7 +1514,7 @@ bool HandleBurstRun(Object* object, Object* target, Message* message, ObjectCont
 
             // Alert the player the burst run has ended and that they are now tired.
             gMessageLib->SendSystemMessage(OutOfBand("cbt_spam", "burstrun_stop_single"), player);
-            gMessageLib->sendCombatSpam(player, player, 0, "cbt_spam", "burstrun_stop");
+            gMessageLib->sendCombatSpam(player, player, 0, "cbt_spam", "burstrun_stop", NULL, 0, L"", false);
             gMessageLib->SendSystemMessage(OutOfBand("combat_effects", "burst_run_tired"), player);
         }
     });

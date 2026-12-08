@@ -37,8 +37,12 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 - creature lair
 */
 
+#include <vector>
+
 #define MaxWaveSize 6
-#define MaxCreatureTypes 5
+// The kinds of creature (or NPC) a lair can call: an NPC camp has up to 7
+// (the Jawa warband); 5 crashed the zone at load (docs/SPAWNS.md).
+#define MaxCreatureTypes 8
 
 
 typedef enum _Lair_State
@@ -69,6 +73,12 @@ public:
         return mMissionId != 0;
     }
 
+    // A camp (docs/SPAWNS.md, NPC camps): an invisible lair is not shown
+    // to players (lair_invisible; pre-CU "invisible lairs", spawn points
+    // with nothing to destroy) but calls its creatures as any lair; a lair
+    // with lair_building puts the client's camp building at its spot.
+    bool	isInvisible(void);
+
     // Attacked: its creatures that are alive and not fighting come for the
     // attacker.
     void	defend(uint64 attackerId) const;
@@ -86,6 +96,24 @@ public:
 
     void	spawn(void);
     void	reportedDead(uint64 deadCreatureId);
+    // A creature of this lair has just died (its corpse stays a few
+    // minutes; reportedDead comes when it goes). A lair in waves counts it
+    // now, so the next wave follows the last kill, not the last corpse.
+    // A lair inside a cave or bunker (lair_cell: the cell, its position the
+    // cell's own coordinates) or outdoors at a height of its own
+    // (lair_keep_height, a catwalk): placed at its stored height, not the
+    // terrain's; its creatures stand there and do not roam or chase.
+    float	mStoredHeight = 0.0f;
+    bool	keepsHeight(void) { return getParentId() != 0 || hasInternalAttribute("lair_keep_height"); }
+
+    // Where the creature of wave slot i appears: a lair that keeps its height
+    // (in a cave or bunker, on a catwalk) stands its creatures side by side,
+    // 1.2 m apart across the way the lair faces; others at the lair, spread
+    // by the creature at random (lair_creatures_max_spawn_distance).
+    glm::vec3	slotPosition(int32 slot);
+    std::vector<glm::vec3>	mSlotPositions;	// lair_slot_positions
+
+    void	creatureDied(uint64 creatureId) { if (!mStageEnd.empty()) { reportedDead(creatureId); } }
     bool	requestAssistance(uint64 targetId, uint64 sourceId) const;
     void	requestLairAssistance(void) const;
 
@@ -104,6 +132,23 @@ private:
 
     bool	playerInRange(float range);
     void	spawnInitialWave(void);
+
+    // Waves (lair_wave_stages, e.g. "3,3,2"): the lair's kinds of creature,
+    // in their group's order, split into stages. Each wave calls a full
+    // wave of the current stage's kinds; when all of it is dead the next
+    // stage follows after lair_wave_delay, and after the last the lair
+    // starts again from the first after its respawn delay. With
+    // lair_wave_boss, the last stage's last kind is its leader: one in the
+    // wave, the rest of the wave the stage's other kinds.
+    bool	isStaged(void) const { return !mStageEnd.empty(); }
+    uint64	pickCreatureTemplate(int32 slot) const;
+    void	spawnStageWave(void);
+    std::vector<int32>	mStageEnd;		// each stage's end, an index into the kinds
+    int32	mStage = 0;
+    int32	mStageAlive = 0;
+    bool	mWaveBoss = false;
+    uint64	mWaveDelay = 30000;			// ms between a stage's end and the next
+    uint64	mNextWaveAt = 0;			// local time of the next wave, 0 for none
     bool	getLairTarget(void);
     void	makePeaceWithDefendersOutOfRange(void);
 
@@ -128,6 +173,7 @@ private:
     bool	mInitialized;
     uint64	mMissionId;
     uint64	mMissionOwnerId;
+    uint64	mCampBuildingId;	// the camp building it put up, 0 for none
     bool	mSpawned;
     bool	mSpawnPositionFixed;
 };

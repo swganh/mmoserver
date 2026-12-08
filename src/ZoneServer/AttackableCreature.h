@@ -76,6 +76,9 @@ public:
     virtual ~AttackableCreature();
     virtual void prepareCustomRadialMenu(CreatureObject* creatureObject, uint8 itemCount);
     virtual void handleObjectMenuSelect(uint8 messageType,Object* srcObject);
+
+    // Examine: the pre-CU creature fields only (KNOWN_ISSUES #49).
+    virtual void sendAttributes(PlayerObject* playerObject);
     // void setDeathEffect(uint32 effectId) {mDeathEffectId = effectId;}
 
     virtual void	addKnownObject(Object* object);
@@ -229,7 +232,9 @@ private:
     // players that come close if aggressive, give up a fight too far from
     // home, wake up and doze off as players come and go.
     void	_think(void);
-    PlayerObject*	_nearestPlayer(float range);
+    // The nearest player in range; players NPCs ignore (a CSR's switch) only
+    // when asked for, e.g. to wake the creature, not to pick a fight.
+    PlayerObject*		_nearestPlayer(float range, bool includeIgnored = false, bool factionEnemiesOnly = false);
     uint64	_liveDefender(void);
     bool	_withinLeash(CreatureObject* target) const;
     float	_leash(void) const;
@@ -394,6 +399,12 @@ public:
 
     // If creature should be "roaming" around when idle in the dormant queue.
     bool mIsRoaming;
+    glm::vec3 _worldToCell(const glm::vec3& world) const;
+    bool _sameBuilding(const Object* other) const;
+    AttackableCreature* _nearestEnemy(float range);
+    bool _inReach(CreatureObject* other) const;
+    CreatureObject* _nearestReachable(void);
+    bool mFixedInPlace = false;	// in a cell or at a lair's own height: no roaming or chasing
 
     // If the creature moves forward to the target and stalk him to his "max stalk range".
     bool mIsStalker;
@@ -444,6 +455,7 @@ public:
 
     bool mIsGroupAssist;
     std::string mSocialGroup;
+    std::vector<std::string> mEnemySocialGroups;	// lair_enemies: a battle
     bool mHarvested = false;
 
 

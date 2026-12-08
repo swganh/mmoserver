@@ -36,6 +36,7 @@ enum NPCFamily
     NpcFamily_Trainer	= 1,
     NpcFamily_Filler	= 2,
     NpcFamily_QuestGiver = 3,
+    NpcFamily_Recruiter = 6,			// The civil war's recruiters (Recruiter, docs/FACTIONS.md)
     NpcFamily_AttackableObject = 7,		// Like Debris and stuff we can fight. They have a single health bar. H(am)
     NpcFamily_AttackableCreatures = 8,	// Like npc's and creatures in the wild we can fight. Full HAM.
     NpcFamily_NaturalLairs = 9,			//

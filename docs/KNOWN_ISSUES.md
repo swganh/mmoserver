@@ -13,6 +13,37 @@ with a client), or **fixed**.
 
 ## Connection and stability
 
+### 66. NPCs attack through walls (no line of sight) — open, needs collision data
+
+Seen Dec 2026 at Bestine: a garrison dark trooper shot a player through a
+building. The server knows no walls: a creature attacks whoever is within
+its weapon's reach. Line of sight needs the buildings' collision meshes
+(the client's .pob/.flr files, `data/navigation`), the same data as
+pathfinding; it comes with that.
+
+### 65. The mission browser's X doesn't close it — open, client side
+
+Seen Dec 2026: the window's Exit button closes it, its title-bar X does
+not. The X sends the server nothing (the zone's only unhandled opcodes
+then were ClientInactivityMessage, 0x0F5D5325, the away flag, and the
+zone-in 0x6B9E5323 of #7), so the client handles it alone and there is
+nothing for the server to answer; it may be the Publish 14 client's own
+behaviour. Exit closes the browser.
+
+### 64. Tatooine crashed after a posture change (MessageFactory) — fixed, to test
+
+Seen Dec 2026: right after a radial use (`object_used menu_id=20`), the
+zone crashed in `MessageFactory::_processGarbageCollection` (a session
+pointer that was text), called from `PlayerObject::handlePostureUpdate` on
+the event dispatcher's thread. `ZoneServer::Process` started each tick of
+`gEventDispatcher` without waiting, so the tick's handlers (posture,
+locomotion, surveying, sampling, the peace delay) sent messages on the
+dispatcher's thread while the main loop did the same, and the
+MessageFactory is not thread-safe. Fixed: the main loop waits for the tick
+(and for a command's post-command event), so the handlers run while it is
+paused. To test: sit, stand, kneel and lie down often, survey and sample;
+no crash.
+
 ### 1. Client disconnects 20-30 seconds after entering the tutorial — not seen since #10 was fixed
 
 After loading into the tutorial and standing idle, the client is
@@ -578,6 +609,21 @@ easier to match against protocol documentation.
   column 10). Looks like an off-by-one.
 
 ## Memory
+
+### 63. Eleven zones ran the VM out of memory — fixed (config, not a leak)
+
+Seen on the VM (Nov 2026, 7.3 GB RAM, 4 GB swap): with all eleven zones up
+the kernel killed a zone every few hours ("Out of memory: Killed process
+... (ZoneServer)"). Each planet zone held 650-700 MB with no players on.
+The VM's `config/general.cfg` had `heightMapResolution = 1`: every zone
+keeps its planet's height map in memory, 15361 x 15361 heights, about
+450 MB at 1 m against 113 MB at 2 m and 50 MB at 3 m (the default). At 2
+the zones start at 315-370 MB and stay flat when idle; a test zone at 3
+settled at 260 MB. `build_server.sh` keeps existing configs, so an old
+setting stays until changed by hand. The VM now has 16 GB and setting 2.
+
+Confirmed on the VM (Nov 2026): logged in and warped between planets, the
+zones stayed flat (within 1 MB over the hour).
 
 ### 10. A tutorial ZoneServer grew to 6.2 GB — fix needs testing
 
@@ -1305,7 +1351,7 @@ hour.
 To check against the guides: whether the bank paid for maintenance
 pre-CU, and how fast an unpaid structure decayed.
 
-### 40. Idle servers use a lot of CPU — open
+### 40. Idle servers use a lot of CPU — fixed
 
 Found on the VM (Nov 2026, `sar` over a night with no players): about 25%
 of four cores went to kernel time and 9-10% to user time, flat, with the
@@ -1316,6 +1362,28 @@ fix after the step 2 pass. Not the cause of the VM freeze on 18 November:
 memory, swap and CPU were flat up to the last sample at 04:00, so it is
 put down to the host PC (the VM runs in VirtualBox on it). A long run on a
 rented cloud VM would rule the host out (ROADMAP, Parked).
+
+Running all eleven zones at once (Nov 2026, testing lairs on every planet)
+froze the 4-core VM: each zone spent half its time waiting for a CPU, with
+about 13% system time against 4% user. The socket read thread's `select`
+waited 250 microseconds, under a comment saying 250 ms, then slept 10
+microseconds: about 4,000 wake-ups a second per socket with nothing to read.
+It waits up to 10 ms now (select returns as soon as a packet arrives).
+Measured on an idle ConnectionServer: 24% of a core before, 8.5% after,
+system time down from 12% to 3.5%. What is left is each server's 1 ms loops
+(the main loop and the socket write threads, about 5,000 futex wake-ups a
+second): the write threads could wait for work instead; to do if the
+retest still shows the zones crowding the VM.
+The retest did (four zones at about 14% of a core each, 10% of it system
+time). A zone's main loop and each socket write thread now wait 5 ms
+between passes instead of 1 ms (the schedulers keep their own time;
+packets wait at most that much longer). Measured on an idle tutorial zone:
+11% of a core before, 3.5% after; the ConnectionServer 8.5% to 5% (its
+own main loop still runs every 1 ms, as does the chat server's).
+Retested on the VM (Nov 2026): four zones idle at 5-13% each (the rest is
+their creatures' AI), and all eleven zones run together at 4.5-7.5% each
+once loaded, about 65% of one of the four cores in all. Memory is the next
+limit: about 0.5-0.65 GB per planet zone, 5 GB for all eleven.
 
 ### 41. Crafted values didn't become the item's stats — fixed for weapons
 
@@ -1584,6 +1652,247 @@ Still open:
 - The factory functions turn a factory off without a word when something
   they need is missing (return 3), and the chat server ignores the return
   code.
+
+### 49. Examining a creature lists its internal stats — fixed
+
+Seen while testing Tatooine's lairs (Nov 2026): examining an eopie lists
+each HAM attribute (Health, Constitution, Action, ... 455), To Hit, Stalker
+0, Deathblows 0, and its meat, hide and bone types. These are the server's
+creature attributes, most of them not marked internal. As far as we
+remember, pre-CU examine showed far less for a creature; to check against
+the guides' screenshots, then mark the server-only ones internal.
+
+A pre-CU screenshot of the live game (an ancient reptilian flier's examine
+window, found Nov 2026 in the swganh wiki's image collection) shows what it
+listed: Armor Rating; Special Protection (Kinetic, Energy, Heat, Cold,
+Acid, as percentages); Effectiveness (Blast, Restraint); Vulnerability
+(Stun, Electricity); Aggressive, Stalker, Tamable (Yes/No); Hide Type, Meat
+Type; Deathblows (Yes/No); Ferocity; Difficulty Level; Special Attack 1 and
+2. No HAM values, no To Hit. So: mark the HAM, to-hit and other server
+values internal, show these fields, and send the yes/no ones as Yes/No
+rather than 1/0. The armour and resistance values are in the guides'
+tables where given.
+
+Fixed: the zone sends a creature's examine as that list
+(`AttackableCreature::sendAttributes`): Armor Rating, protections that are
+not zero, Aggressive, Stalker, Tamable, hide and meat types when it has
+them, Deathblows, Ferocity when it has one, Difficulty Level (its level)
+and Special Attack 1 and 2 ("---" for none). Migration 052 adds Tamable and
+the special attacks from the guides' tables to the lair creatures, named
+as the guides name them ("Stun Attack"; the live game's names, like
+"Blinding Strike", are not in our sources). The guides give no armour for
+creatures, so they show "None". To test: examine a lair creature.
+
+Confirmed on the VM (Nov 2026): a juvenile and a canyon krayt dragon examine
+with exactly these fields and the client's labels.
+
+### 50. A level 120 krayt dragon is "no match" for a master marksman — fixed
+
+Seen at the Krayt Graveyard (Nov 2026): a juvenile canyon krayt dragon
+(level 120 in An Empire Divided's table, sent as the creature's level)
+examines as "Combat Difficulty: *** ... is no match for you", to a master
+marksman. Pre-CU, a krayt dragon was far beyond any one player. Lead: the
+server sends every player's level as 0 (`PlayerObjectFactory` sets
+`setCL(0)`); pre-CU a player had a combat level from their combat skills,
+and the client's difficulty rating compares the two. To find how the
+client rates difficulty and what level a player should send, then fix.
+
+Fixed: a player's combat level is now worked out as pre-CU (the swganh
+wiki's "Combat Difficulty Rating" page): 500 plus the private combat
+difficulty skill mod of the equipped weapon's kind, a level per 100, at
+most 25 (`docs/COMBAT.md`). It is sent at login and travel and again on
+equipping a weapon or gaining or dropping a skill. A master marksman with
+a carbine, pistol or rifle is level 11, so a level 120 krayt is red. To
+test: the krayt cons red and examines as beyond you; a womp rat green.
+
+### 51. Killed far from a town: no clone window — fixed
+
+Seen at the Krayt Graveyard (Nov 2026): killed by a giant canyon krayt
+dragon, the player lay as a corpse and no clone window opened. The window
+lists the cloning facilities found within 8,192 m of the player, and the
+graveyard is further than that from all of them, so the list was empty and
+nothing opened. Fixed: it lists the planet's cloning facilities wherever
+the player is (`WorldManager::getCloningFacilities`); the same 8 km search
+moved a player who logged out dead to a facility, and is fixed the same
+way. To test: die far from any town; the window offers the closest
+facility.
+
+Confirmed on the VM (Nov 2026): killed at the graveyard, the window offered
+the closest facility and the player cloned there.
+
+### 52. A corpse stays in combat and cannot /peace — fixed
+
+Seen with #51: the dead player still showed in combat, and Peace answered
+"You cannot transition from this Action state". Incapacitation and death
+lock state changes, and the combat state was cleared after the lock, so
+the clear was refused. Fixed: the states are cleared, and the client told,
+before the posture changes, at incapacitation and at death. To test: be
+killed; the combat icon goes and no "cannot transition" message shows.
+
+Confirmed on the VM (Nov 2026): no messages at death or cloning.
+
+### 53. A krayt dragon gives up the chase quickly — fixed, to test
+
+Seen with #51: every creature stopped following 64 m from its home. Pre-CU
+stalkers followed further. No source gives a distance: a stalker without
+its own distance (`creature_stalking_max_distance`) now follows to 128 m,
+others still 64 m. To test: run from a krayt (a stalker) and from a
+non-stalker; to tune if either feels wrong.
+
+### 55. An aggressive krayt dragon ignored a player 20 m away — fixed
+
+Seen at the Krayt Graveyard (Nov 2026): a juvenile canyon krayt dragon
+(Aggressive: Yes) stood idle with a player about 20 m off, and attacked
+("fights" in the zone log) only when the player came closer. An aggressive
+creature attacks a player within its attack range, which without a
+`creature_attack_range` of its own was 15 m. No source gives the pre-CU
+distance: it is now 32 m (reconstructed, half the 64 m at which a creature
+notices players). To test: approach an aggressive creature; it attacks at
+about 30 m.
+
+Confirmed on the VM (Nov 2026): the range seemed right.
+
+
+Later (Nov 2026): krayts still took a while to notice a player, at 32 m. An
+aggressive creature's attack range now grows with its level above 40, half
+a metre a level, to 64 m: the krayts (levels 120-300) and the 5 other
+aggressive creatures above level 103 attack at 64 m, the 76 between levels
+41 and 103 at 32-63 m, the 375 up to level 40 at 32 m as before.
+Reconstructed; `creature_attack_range` still overrides it.
+### 56. A level 275 krayt dragon hit for 1 — fixed
+
+Seen at the Krayt Graveyard (Nov 2026): six minutes of combat with a canyon
+krayt dragon and the player barely hurt. Its damage in An Empire Divided's
+table is 1,433.25-1,501.5; the zone read damage as a whole number, the read
+of "1433.25" failed, the damage became 0 and every hit did the least, 1.
+103 of the book's creatures have damage with decimals. Fixed: damage is read
+as a decimal and rounded. To test: a krayt kills a player in a few hits.
+
+Confirmed on the VM (Nov 2026): a juvenile canyon krayt killed the player.
+
+### 62. A looted corpse stays its full 3-5 minutes — open, with looting
+
+Seen at Fort Tusken (Nov 2026): a creature's corpse lies 3-5 minutes after
+its death however it was looted (CreatureObject::die,
+`timeBeforeDeletion`), and a lair heard of a death only when the corpse
+went, so the fort's next wave came minutes late. The waves are fixed: a
+lair in waves counts a death when it happens. Left for the looting work:
+pre-CU, a corpse looted empty went soon after; ours should too, so the
+area clears and lairs that replace their creatures do so sooner.
+
+### 61. The vesp lair shows the default appearance box — fixed, to test
+
+Seen on Lok (Nov 2026): "a vesp lair" drew as the client's red question
+mark box ("DEFAULT APPEARANCE"): the Publish 14 client has the template
+`object/tangible/lair/vesp/shared_lair_vesp.iff` but no model for it. The
+vesps' lairs now use the generic nest (migration 072). Also fixed there:
+the mountain vesp's name key was a wrong match (`mission_mountain_villager`);
+it takes the vesp's. Other lair templates with no model would show the same
+box: report any.
+
+### 60. 23 high-level creatures had another creature's to-hit, XP and flags — fixed
+
+Found while transcribing An Empire Divided's NPC rows (Nov 2026): the book's
+tables run over two facing pages, and on the three pages where a planet's
+table starts partway down (pp. 424, 428, 468) the transcription paired each
+row below the heading with the facing row above or below it. A level 95
+ancient bull rancor had 35% to-hit and 564 XP (the alpha bolma's), a bantha
+the Alkhara lieutenant's. The rows were read again from the page images,
+paired by position (the book's XP by level confirms it), and corrected in
+`mmoserverdb/reference/prima_ed/creatures.csv`; migration 061 updates the
+23 creatures (Dathomir 15, Endor 6, Tatooine 2) and their lairs' XP. The
+other pages have one table each and were not affected.
+
+### 59. Lairs are placed in water — fixed
+
+Seen on Corellia (Nov 2026): a vynock lair and its vynocks in a lake. A
+random lair's spot is tested against the city bands and the no-build
+areas, not water: the heightmap gives the ground's height, and the lakes
+and rivers are in the client's terrain files (.trn water layers). To do:
+read the planets' water from the terrain files (or their water heights)
+and reject spots under water.
+
+
+Fixed (Nov 2026): the heightmaps carry a water bit (0x8000 of each
+height, which the height reads strip); `Heightmap::isWater` reads it, and
+a lair placed at random (lairs, camps, points of interest, battles) tries
+another spot when it lands in water. The cache's own water test checked
+0x80000, which a 16-bit height never has; it now counts the water points
+and logs "Heightmap: N cached points under water" at start. If N is 0 the
+heightmap files have no water bit and lairs can still land in water. To
+test: no lair or camp in Corellia's lakes.
+
+Seen again on Naboo (Dec 2026, about 5050, -6040): gnorts and large chubas
+in a pond (the chubas, small, out of sight under the water), with the
+heightmap's water in (17 million points). Their wander and home spots were
+on land, but a creature walks in a straight line, through the pond between
+them. Fixed: the walk itself is tested too (`walkCrossesWater`, every 2 m);
+a creature already in water may walk straight out. To test: no creature
+wading into that pond on its own (one chasing a player still follows them).
+
+The real cause (Dec 2026): the server read the heightmaps wrong. Checked
+on Naboo's and Tatooine's files (`tools/heightmaps/water_map.py`): each
+point is a signed 16-bit height in tenths of a metre; one of 0 or more keeps
+its low 14 bits and marks water (lakes, rivers, swamps) with 0x4000; a
+negative one is below sea level (Naboo's seas; Tatooine's few dry
+hollows). The old water test took 0x8000, so only below-sea-level ground
+counted as water (the 17 million points) and no lake or swamp did; the
+height cache read a 0x4000 point as -1,636 m, so creatures in Naboo's
+swamps sank out of sight; the one-off height reads turned below-sea-level
+ground into +1,638 m. Fixed: `Heightmap::decodeHeight` and `decodeWater`
+(the sea counts as water on every planet but Tatooine). The old survey
+code (`ArtisanManager`, water resources) already took 0x4000 as water.
+### 58. NPC camps crashed the zone at start — fixed
+
+Seen on the first start with migration 053 (Nov 2026): the Tatooine zone
+asserted in `LairObject::setCreatureTemplate` while loading the lairs. A
+lair held at most 5 kinds of creature, and the Jawa warband camp calls 7
+(the Dim-U chapel 6). Fixed: a lair holds up to 8, and a lair template with
+more kinds logs a warning and uses the first 8 instead of asserting.
+
+### 57. A krayt dragon stays level on a slope — open, low
+
+Seen at the Krayt Graveyard (Nov 2026): a krayt climbing a hill stayed
+level, its legs in the hillside. The server sends only a creature's
+position and heading; how the model sits on the ground is the client's. To
+look at later, if anything the server sends can change it.
+
+### 54. A creature's special attack shows its animation without sound — open
+
+Seen with #51: the krayt's roar animation played without its sound. The
+roar is its attack: the server sends a combat action with the animation
+`creature_attack_light` (`NpcManager`, as for every creature), and the
+client plays the animation but no sound. To
+look at how the server sends a special attack (the combat action message
+and its animation) against what the client needs to play the sound.
+
+The client has the sounds (Publish 14, `sound/`): for each krayt
+`cr_<creature>_attack_hvy`, `_attack_lgt`, `_hit_hvy`, `_hit_lgt` and
+`_vocalize` (canyon krayt dragon, juvenile canyon krayt; the older
+`cr_kraytdragon_*` set too), and the graveyard's ambient
+`amb_tatooine_krayt_graveyard_lp` and `_os`. The client picks them from the
+creature's appearance and the action it is told about, so the server's
+message is the likely gap, not the data.
+
+The combat text is not the gap: the Publish 14 client's `cbt_spam` has
+the keys the server sends for a creature's attack (`creature_hit`,
+`creature_miss`, `creature_evade`, `creature_block`, `creature_counter`),
+and since onlookers get their own copy of the spam (Nov 2026) a creature's
+hits show in the log. What is left is the attack itself: one generic
+`creature_attack_light` for every creature, which plays an animation but
+not the creature's own attack sound.
+
+Tried on the VM (Nov 2026): creatures fought with the player's bare hands
+(`unarmed_default_player`); they now have the client's creature weapon
+(`object/weapon/creature/shared_creature_default_weapon.iff`, on the base
+creature weapon with its `weaponEffect` and `attackType`), closer to the
+original game, but the creature is still silent: the sounds heard were the
+player's own (`afflicted_rodian_m_hit`, `_hurt`, as a Rodian is hit).
+Sending hard hits as `creature_attack_medium` changed nothing either, and
+was reverted. Still open:
+how the client picks a creature's attack sound (cr_<creature>_attack_lgt
+and _attack_hvy) for an attack; the creature's animation data in the
+client is the next place to look.
 
 ### 24. A cloned player stays a corpse — fixed
 

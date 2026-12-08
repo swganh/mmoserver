@@ -28,9 +28,42 @@ Reference data: migrations take their values from here and cite the page.
 
 - `creatures.csv` (creature tables, pp. 396-483, each row across a page
   pair: `page` the names and stats, `facing` the to-hit, XP and flags):
-  only the creatures the server spawns that the 2004 guide's table leaves
-  out (it stops at level 11; `../prima_2004/`). HAM is per pool here,
-  one range for the three in 2004.
+  every wild creature above level 11 in the planets' sections (the 2004
+  guide's table, `../prima_2004/`, covers levels 1-11), with the planet of
+  the section it is printed in (`planet`). Not the NPCs (humanoids, tribes,
+  townspeople, named characters), nor the section "not bound to a
+  particular planet". HAM is per pool here, one range for the three in
+  2004; the guide prints the same range for all three. `invulnerable`
+  and the specials as printed (one bantha, p. 472, is marked
+  invulnerable).
+
+  Read from the page images (Nov 2026): three OCR readings of each row
+  (the PDF's text layer, tesseract on the page, tesseract on each column)
+  merged, then every row checked against the page image by eye and
+  corrected; social groups normalised where the scan garbled them. The two
+  womp rats transcribed earlier by hand came out the same.
+
+- `npcs.csv`: the hostile, non-faction NPCs of the same tables (pp.
+  396-483), 432 rows on ten planets: every one above level 11, and the
+  ones the 2004 guide's table lacks at any level (Tusken Raiders, Alkhara,
+  Nym's men and the Lok pirates, the Dantooine and Endor tribes,
+  Nightsisters and the Singing Mountain clan, Garyn, Cobral, Narmle...).
+  Same columns as `creatures.csv`. Left out: townspeople, Imperials,
+  Rebels, named characters, droids, mounts and pets, and NPCs the 2004
+  table already has (it is used for those). Read the same way, every row
+  checked by eye against the page; social groups normalised.
+
+  Added later (Nov 2026, from the VM's page images): the lawful CorSec
+  ranks of pp. 410-411 (CorSec Agent to CorSec Trooper, social group
+  CorSec, not aggressive), 13 rows, for the Corsec vs Flail battle on
+  Talus; the rogue CorSec rows were already here.
+
+  The tables run over two facing pages. On the three pages where a
+  planet's table starts partway down (pp. 424, 428, 468), the rows below
+  the heading were first paired with the wrong facing row; they were read
+  again from the whole page, paired by position (the book's XP by level
+  confirms it). 23 creatures in `creatures.csv` were corrected the same
+  way (KNOWN_ISSUES #60).
 
 Used by: migrations 007 (`tools/reference/weapons_sql.py`, from
 `weapons.csv`) and 010 (`tools/reference/specials_sql.py`, from

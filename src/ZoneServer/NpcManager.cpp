@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 ---------------------------------------------------------------------------------------
 */
 
+#include "Faction.h"
 #include "NpcManager.h"
 #include "AttackableCreature.h"
 #include "CombatManager.h"
@@ -46,6 +47,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Utils/rand.h"
 
 #include <cassert>
+#include <cmath>
+#include <sstream>
+
+#include <cppconn/resultset.h>
 
 //=============================================================================
 
@@ -201,6 +206,67 @@ void NpcManager::handleObjectReady(Object* object)
 //=============================================================================================================================
 void NpcManager::loadLairs(void)
 {
+    // The planet's cities first: random lairs keep to a distance from them
+    // (docs/SPAWNS.md). A city's area is a circle (width 0, height its
+    // diameter) or a rectangle; the larger side gives its radius.
+    std::stringstream sql;
+    sql << "SELECT r.x, r.z, GREATEST(r.width, r.height) / 2, c.city_name FROM " << mDatabase->galaxy() << ".cities c INNER JOIN "
+        << mDatabase->galaxy() << ".planet_regions r ON (r.region_id = c.city_region) WHERE c.planet_id = " << gWorldManager->getZoneId();
+    mDatabase->executeAsyncSql(sql, [this] (DatabaseResult* result) {
+        if(result && result->getResultSet())
+        {
+            std::unique_ptr<sql::ResultSet>& rows = result->getResultSet();
+            while(rows->next())
+            {
+                CityCircle city;
+                city.x = static_cast<float>(rows->getDouble(1));
+                city.z = static_cast<float>(rows->getDouble(2));
+                city.radius = static_cast<float>(rows->getDouble(3));
+                city.name = rows->getString(4);
+                mCities.push_back(city);
+            }
+        }
+        LOG(INFO) << "Lairs: " << mCities.size() << " cities to keep their distance from";
+        _loadLairRows();
+    });
+}
+
+float NpcManager::distanceToNearestCity(const glm::vec3& position) const
+{
+    float nearest = 1.0e9f;
+    for(const CityCircle& city : mCities)
+    {
+        float dx = position.x - city.x;
+        float dz = position.z - city.z;
+        float distance = std::sqrt(dx * dx + dz * dz) - city.radius;
+        if(distance < nearest)
+        {
+            nearest = distance;
+        }
+    }
+    return nearest;
+}
+
+std::string NpcManager::nearestCityName(const glm::vec3& position, float within) const
+{
+    const CityCircle* nearest = NULL;
+    float best = within;
+    for(const CityCircle& city : mCities)
+    {
+        float dx = position.x - city.x;
+        float dz = position.z - city.z;
+        float distance = std::sqrt(dx * dx + dz * dz) - city.radius;
+        if(distance <= best)
+        {
+            best = distance;
+            nearest = &city;
+        }
+    }
+    return nearest ? nearest->name : std::string();
+}
+
+void NpcManager::_loadLairRows(void)
+{
     //load lair and creature spawn, and optionally heightmaps cache.
     // NpcFamily_NaturalLairs
 
@@ -306,8 +372,7 @@ bool NpcManager::_verifyCombatState(CreatureObject* attacker, uint64 defenderId)
 		if (PlayerObject* defenderPlayer = dynamic_cast<PlayerObject*>(defender))
 		{
 			// also return, if our target is incapacitated or dead
-			if(!playerAttacker->checkDuelList(defenderPlayer) || !defenderPlayer->checkDuelList(playerAttacker)
-			|| defenderPlayer == playerAttacker)
+			if(!playersMayFight(playerAttacker, defenderPlayer))
 			{
 				return(false);
 			}
@@ -496,15 +561,16 @@ bool NpcManager::_verifyCombatState(CreatureObject* attacker, uint64 defenderId)
 			}
 			else if (dynamic_cast<AttackableCreature*>(defender))
 			{
-				// The target (defender) is a npc. Kill him!
-				// Here I think some validation would be great, don't wanna kill you piket-brother?
+				// The target (defender) is another npc: a battle (lair_enemies).
+				// It used the player branch's pointer, null here, and would have
+				// crashed the zone at the first npc-on-npc attack.
 
-				if (defenderPlayer->isIncapacitated())
+				if (defender->isIncapacitated())
 				{
 					// gMessageLib->sendSystemMessage(playerAttacker,L"","base_player","prose_target_incap");
 					return(false);
 				}
-				else if(defenderPlayer->isDead())
+				else if(defender->isDead())
 				{
 					return(false);
 				}
@@ -517,24 +583,24 @@ bool NpcManager::_verifyCombatState(CreatureObject* attacker, uint64 defenderId)
 				}
 
 				// put our target in combat state
-				if (!defenderPlayer->states.checkState(CreatureState_Combat))
+				if (!defender->states.checkState(CreatureState_Combat))
 				{
-					gStateManager.setCurrentActionState(defenderPlayer,CreatureState_Combat);
-                    gStateManager.setCurrentActionState(defenderPlayer,CreatureState_CombatAttitudeNormal);
+					gStateManager.setCurrentActionState(defender,CreatureState_Combat);
+                    gStateManager.setCurrentActionState(defender,CreatureState_CombatAttitudeNormal);
 				}
 
 				// update our defender list
-				if (!attackerNpc->checkDefenderList(defenderPlayer->getId()))
+				if (!attackerNpc->checkDefenderList(defender->getId()))
 				{
-					attackerNpc->addDefender(defenderPlayer->getId());
-					gMessageLib->sendDefenderUpdate(attackerNpc,1,attackerNpc->getDefenders()->size() - 1,defenderPlayer->getId());
+					attackerNpc->addDefender(defender->getId());
+					gMessageLib->sendDefenderUpdate(attackerNpc,1,attackerNpc->getDefenders()->size() - 1,defender->getId());
 				}
 
 				// update our targets defender list
-				if (!defenderPlayer->checkDefenderList(attackerNpc->getId()))
+				if (!defender->checkDefenderList(attackerNpc->getId()))
 				{
-					defenderPlayer->addDefender(attackerNpc->getId());
-					gMessageLib->sendDefenderUpdate(defenderPlayer,1,defenderPlayer->getDefenders()->size() - 1, attackerNpc->getId());
+					defender->addDefender(attackerNpc->getId());
+					gMessageLib->sendDefenderUpdate(defender,1,defender->getDefenders()->size() - 1, attackerNpc->getId());
 				}
 			}
 			return(true);
@@ -598,7 +664,7 @@ uint8 NpcManager::_executeAttack(CreatureObject* attacker,CreatureObject* defend
     attack.weapon.damageType = "kinetic";
     attack.weapon.minDamage = static_cast<float>(attackerNpc->getMinDamage());
     attack.weapon.maxDamage = static_cast<float>(attackerNpc->getMaxDamage());
-    attack.distance = glm::distance(attacker->mPosition, defender->mPosition);
+    attack.distance = glm::distance(attacker->getWorldPosition(), defender->getWorldPosition());
 
     CombatOutcome outcome = gCombatManager->rules().attack(attack);
     if (!outcome.ok)
@@ -685,7 +751,9 @@ uint8 NpcManager::_executeAttack(CreatureObject* attacker,CreatureObject* defend
     {
         // This is just a temp fix, we need to solve how to differ creatures from human npc's.
         uint32 animCrc;
-        if (gWorldConfig->isTutorial())
+        // A humanoid NPC (creature_humanoid) attacks as a person does with
+        // its weapon, not with a creature's attack (docs/SPAWNS.md).
+        if (gWorldConfig->isTutorial() || attackerNpc->hasInternalAttribute("creature_humanoid"))
         {
             animCrc = gCombatManager->getDefaultAttackAnimation(weapon->getGroup());
         }
@@ -786,8 +854,16 @@ uint8 NpcManager::_executeAttack(CreatureObject* attacker,CreatureObject* defend
     // default attack
     // if(cmdProperties->mCmdCrc == 0xa8fef90a)
     {
-        // combatSpam = gCombatManager->getDefaultSpam(weapon->getGroup());
-        combatSpam = "creature";
+        // A humanoid NPC's spam is its weapon's, as a player's ("shoots at
+        // you and hits"); a creature's is the creature one.
+        if (weapon && attackerNpc->hasInternalAttribute("creature_humanoid"))
+        {
+            combatSpam = gCombatManager->getDefaultSpam(weapon->getGroup());
+        }
+        else
+        {
+            combatSpam = "creature";
+        }
     }
     // special attack
     /*

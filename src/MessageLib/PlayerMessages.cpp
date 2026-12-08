@@ -137,7 +137,9 @@ bool MessageLib::sendBaselinesPLAY_6(PlayerObject* playerObject,PlayerObject* ta
     mMessageFactory->addUint16(2);
 
     mMessageFactory->addUint32(playerObject->getSubZoneId());
-    mMessageFactory->addUint8(playerObject->getCsrTag());
+    // The CSR tag: the client shows GOD MODE while it is set; /setGodMode 0
+    // clears it.
+    mMessageFactory->addUint8(playerObject->isGod() ? playerObject->getCsrTag() : 0);
 
     (targetObject->getClient())->SendChannelA(mMessageFactory->EndMessage(), targetObject->getAccountId(), CR_Client, 5);
 

@@ -106,6 +106,7 @@ public:
     uint32	mNumberOfLairs;
     float	mSpawnPosX;
     float	mSpawnPosZ;
+    float	mSpawnPosY;
     float	mSpawnDirY;
     float	mSpawnDirW;
     uint32	mFamily;
@@ -191,7 +192,7 @@ void NonPersistentNpcFactory::handleDatabaseJobComplete(void* ref,DatabaseResult
     {
         NpcLairEntityEx lair;
 
-        DataBinding* lairSpawnBinding = mDatabase->createDataBinding(9);
+        DataBinding* lairSpawnBinding = mDatabase->createDataBinding(10);
         lairSpawnBinding->addField(DFT_uint64,offsetof(NpcLairEntityEx,mCreatureSpwanRegion),8,0);
         lairSpawnBinding->addField(DFT_uint64,offsetof(NpcLairEntityEx,mTemplateId),8,1);
         lairSpawnBinding->addField(DFT_uint32,offsetof(NpcLairEntityEx,mCreatureGroup),4,2);
@@ -201,6 +202,7 @@ void NonPersistentNpcFactory::handleDatabaseJobComplete(void* ref,DatabaseResult
         lairSpawnBinding->addField(DFT_float,offsetof(NpcLairEntityEx,mSpawnDirY),4,6);
         lairSpawnBinding->addField(DFT_float,offsetof(NpcLairEntityEx,mSpawnDirW),4,7);
         lairSpawnBinding->addField(DFT_uint32,offsetof(NpcLairEntityEx,mFamily),4,8);
+        lairSpawnBinding->addField(DFT_float,offsetof(NpcLairEntityEx,mSpawnPosY),4,13);
 
         DataBinding* lairSpawnNpcBinding = mDatabase->createDataBinding(4);
         lairSpawnNpcBinding->addField(DFT_bstring,offsetof(NPCObject,mModel),255,9);
@@ -244,6 +246,10 @@ void NonPersistentNpcFactory::handleDatabaseJobComplete(void* ref,DatabaseResult
         npc->mDirection.y = lair.mSpawnDirY;
         npc->mDirection.w = lair.mSpawnDirW;
 
+        // The height as stored: for a lair in a cave or bunker (lair_cell) or
+        // at a height of its own (lair_keep_height); see LairObject::respawn.
+        npc->mStoredHeight = lair.mSpawnPosY;
+
         // Let's get the spawn area.
         const Anh_Math::Rectangle spawnArea = gWorldManager->getSpawnArea(lair.mCreatureSpwanRegion);
 
@@ -286,7 +292,7 @@ void NonPersistentNpcFactory::handleDatabaseJobComplete(void* ref,DatabaseResult
         // Do not transfer object refs, use the handle, i.e. asyncContainer->mId
         // asContainer->mObject = npc;
 
-        mDatabase->executeSqlAsync(this, asContainer, "SELECT creature_groups.creature_id FROM %s.creature_groups WHERE creature_groups.creature_group_id=%u;",mDatabase->galaxy(), lair.mCreatureGroup);
+        mDatabase->executeSqlAsync(this, asContainer, "SELECT creature_groups.creature_id FROM %s.creature_groups WHERE creature_groups.creature_group_id=%u ORDER BY creature_groups.id;",mDatabase->galaxy(), lair.mCreatureGroup);
         
 
     }
@@ -303,6 +309,13 @@ void NonPersistentNpcFactory::handleDatabaseJobComplete(void* ref,DatabaseResult
         creatureTemplateBinding->addField(DFT_uint64,0,8,0);
 
         uint64 count = result->getRowCount();
+        if (count > MaxCreatureTypes)
+        {
+            // More kinds than a lair holds: use the first ones rather than
+            // assert (a crash at zone start).
+            LOG(WARNING) << "Lair template " << asyncContainer->mTemplateId << ": " << count
+                         << " kinds of creature, using the first " << MaxCreatureTypes;
+        }
 
         int32	spawnRateInc = 100/static_cast<uint32>(count);
         int32	spawnRate = -1;
@@ -310,10 +323,18 @@ void NonPersistentNpcFactory::handleDatabaseJobComplete(void* ref,DatabaseResult
         for (uint64 i = 0; i < count; i++)
         {
             result->getNextRow(creatureTemplateBinding, &creatureTemplateId);
+            if (i >= MaxCreatureTypes)
+            {
+                continue;
+            }
             npc->setCreatureTemplate((uint32)i, creatureTemplateId);
 
             spawnRate += spawnRateInc;
             npc->setCreatureSpawnRate((uint32)i, (uint32)spawnRate);
+        }
+        if (count > MaxCreatureTypes)
+        {
+            count = MaxCreatureTypes;
         }
         if (count > 0 && spawnRate < 99)
         {
@@ -553,7 +574,12 @@ NPCObject* NonPersistentNpcFactory::createNonPersistentNpc(DatabaseResult* resul
         defaultWeapon->setId(gWorldManager->getRandomNpId());
 
         defaultWeapon->setParentId(npc->mId);
-        defaultWeapon->setModelString("object/weapon/melee/unarmed/shared_unarmed_default_player.iff");
+        // The client's own creature weapon (object/weapon/creature/, on the
+        // base creature weapon with its weaponEffect and attackType), not the
+        // player's bare hands: with those, a krayt played its attack's
+        // animation but not its sound (KNOWN_ISSUES #54). Humanoid npcs
+        // equip their own weapon at respawn (creature_weapon).
+        defaultWeapon->setModelString("object/weapon/creature/shared_creature_default_weapon.iff");
         defaultWeapon->setGroup(WeaponGroup_Unarmed);
         defaultWeapon->setEquipSlotMask(CreatureEquipSlot_Hold_Left);
         defaultWeapon->addInternalAttribute("weapon_group","1");
@@ -649,7 +675,7 @@ void NonPersistentNpcFactory::requestLairObject(ObjectFactoryCallback* ofCallbac
                                "SELECT lairs.creature_spawn_region, lairs.lair_template, lairs.creature_group, lairs.count, lairs.spawn_x, lairs.spawn_z, "
                                "lairs.spawn_dir_Y, lairs.spawn_dir_W, "
                                "lairs.family, lair_templates.lair_object_string, lair_templates.stf_name, lair_templates.stf_file, "
-                               "faction.name "
+                               "faction.name, lairs.spawn_y "
                                "FROM %s.lairs "
                                "INNER JOIN %s.spawns ON (lairs.creature_spawn_region = spawns.id AND %u = spawns.spawn_planet) "
                                "INNER JOIN %s.lair_templates ON (lairs.lair_template = lair_templates.id) "

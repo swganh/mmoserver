@@ -11,6 +11,7 @@ started are on the [wiki](https://github.com/swganh/mmoserver/wiki) (kept in
 - [docs/ROADMAP.md](docs/ROADMAP.md): where it stands and where it is going
 - [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md): open bugs and what has been fixed
 - [docs/TEST_PLAN.md](docs/TEST_PLAN.md): client tests, done and to do
+- [docs/PUBLIC_TESTING.md](docs/PUBLIC_TESTING.md): for public testers: connecting, what to try, reporting bugs
 - [docs/WINDOWS.md](docs/WINDOWS.md): the Windows development environment
 - [docs/SCRIPTING.md](docs/SCRIPTING.md): the plan for scripts and content
 - [docs/CODE_REVIEW_2026.md](docs/CODE_REVIEW_2026.md): the code review the
@@ -180,6 +181,12 @@ created by `setup.sh add-account`:
     [ClientGame]
     loginServerAddress0=192.168.1.10
     loginServerPort0=44990
+
+Staff (CSR) clients: the client's own admin switch in the same `.cfg`
+(`[ClientGame]`, the `0fd345d9=true` line used with SWG emulator
+clients) also shows object IDs in names, and the client refuses admin
+commands without it ("No such mood or chat type: kill") even on a CSR
+account. Keep it in staff clients' setup; testers' clients don't need it.
 
 If the client gets no response, run `sudo tcpdump -ni any udp port 44990`
 on the server while logging in. No packets means a network problem between

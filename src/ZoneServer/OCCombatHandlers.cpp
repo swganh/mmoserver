@@ -24,6 +24,7 @@ License along with this library; if not, write to the Free Software
 Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 ---------------------------------------------------------------------------------------
 */
+#include "Faction.h"
 #include "AttackableCreature.h"
 #include "Datapad.h"
 #include "Inventory.h"
@@ -294,8 +295,8 @@ void ObjectController::_handleDeathBlow(uint64 targetId,Message* message,ObjectC
                 // Are we able to perform the DB?
                 if (!player->isIncapacitated() && !player->isDead())
                 {
-                    // Do we have the executioner in targets duel list?
-                    if (target->checkDuelList(player))
+                    // A duel, or the civil war (both Special Forces, opposing sides).
+                    if (target->checkDuelList(player) || areFactionEnemies(player, target))
                     {
                         // here we go... KILL HIM!
 						gMessageLib->SendSystemMessage(::common::OutOfBand("base_player", "death_blow"), player);

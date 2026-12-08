@@ -89,6 +89,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "WorldConfig.h"
 #include "ZoneOpcodes.h"
 #include "ZoneServer.h"
+#include "FactionManager.h"
 
 using std::dynamic_pointer_cast;
 using std::shared_ptr;
@@ -700,6 +701,10 @@ bool WorldManager::_handleVariousUpdates(uint64 callTime, void* ref)
 {
     gForageManager->forageUpdate();
     gFireworkManager->Process();
+    if (gFactionManager)
+    {
+        gFactionManager->process();
+    }
     return true;
 }
 
@@ -1364,5 +1369,24 @@ void WorldManager::removePlayerfromAccountMap(uint64 playerID)
     else
     {
         LOG(ERR) << "Error removing player from account map [" << player->getAccountId() << "]";
+    }
+}
+
+//======================================================================================================================
+//
+// Every cloning facility on the planet. The clone window searched only 8 km
+// around the player, so a player killed further out (the Krayt Graveyard is
+// more than that from any town) got no window and could not clone.
+//
+
+void WorldManager::getCloningFacilities(ObjectSet* facilities)
+{
+    for (ObjectMap::iterator it = mObjectMap.begin(); it != mObjectMap.end(); ++it)
+    {
+        BuildingObject* building = dynamic_cast<BuildingObject*>(it->second);
+        if (building && building->getBuildingFamily() == BuildingFamily_Cloning_Facility)
+        {
+            facilities->insert(building);
+        }
     }
 }

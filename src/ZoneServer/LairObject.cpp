@@ -26,19 +26,29 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "LairObject.h"
+#include "Heightmap.h"
+#include "StructureManager.h"
 #include "MissionManager.h"
 #include "AttackableCreature.h"
+#include "BuildingObject.h"
 #include "CellObject.h"
 #include "NonPersistentNpcFactory.h"
 #include "NpcManager.h"
 #include "PlayerObject.h"
 #include "SpatialIndexManager.h"
+#include "WorldConfig.h"
 #include "WorldManager.h"
 
 #include "MessageLib/MessageLib.h"
+#include "Utils/clock.h"
 #include "Utils/rand.h"
 
+#include <algorithm>
 #include <cassert>
+#include <cstdio>
+#include <cmath>
+#include <sstream>
+#include <string>
 
 static const int64 dormantDefaultPeriodTime = 10000;
 static const int64 readyDefaultPeriodTime = 1000;
@@ -60,6 +70,7 @@ LairObject::LairObject(uint64 templateId) : AttackableStaticNpc()
     , mSpawnPositionFixed(true)
     , mMissionId(0)
     , mMissionOwnerId(0)
+    , mCampBuildingId(0)
 {
     mNpcFamily	= NpcFamily_NaturalLairs;
     mType = ObjType_Lair;
@@ -173,6 +184,21 @@ uint64 LairObject::handleState(uint64 timeOverdue)
     }
     break;
 
+    }
+
+    // A lair in waves with a wave due (whatever its state, once spawned).
+    if (mNextWaveAt && mLairState != State_LairUnspawned && mLairState != State_LairDead)
+    {
+        if (Anh_Utils::Clock::getSingleton()->getLocalTime() >= mNextWaveAt)
+        {
+            mNextWaveAt = 0;
+            this->spawnStageWave();
+        }
+        else if (waitTime == 0 || waitTime > 1000)
+        {
+            // Look again soon.
+            waitTime = 1000;
+        }
     }
     return waitTime;
 }
@@ -345,13 +371,48 @@ void LairObject::makePeaceWithDefendersOutOfRange(void)
 //	Spawn this lair and initial wave.
 //
 
+bool LairObject::isInvisible(void)
+{
+    return hasInternalAttribute("lair_invisible") && getInternalAttribute<std::string>("lair_invisible") != "0";
+}
+
 void LairObject::spawn(void)
 {
     gLairSpawnCounter++;
     DLOG(INFO) << "Spawned lair # " <<gLairSpawnCounter << "( " <<gLairSpawnCounter - gLairDeathCounter<<")";
 
-    // Update the world about my presence.
+    // A camp's building (lair_building): the client's camp, put up once at
+    // the lair's first spot, where it stays. Not destroyable and not
+    // stored: it comes back with the zone.
+    if (!mCampBuildingId && hasInternalAttribute("lair_building"))
+    {
+        BuildingObject* camp = new BuildingObject();
+        camp->setId(gWorldManager->getRandomNpId());
+        camp->setParentId(0);
+        camp->setModelString(getInternalAttribute<std::string>("lair_building").c_str());
+        camp->setBuildingFamily(BuildingFamily_None);
+        camp->mPosition = mPosition;
+        camp->mDirection = mDirection;
+        if (gWorldManager->addObject(camp, true))
+        {
+            gSpatialIndexManager->createInWorld(camp);
+            mCampBuildingId = camp->getId();
+            LOG(INFO) << "Lair " << getId() << ": camp building " << camp->getId() << " ("
+                      << camp->getModelString().getAnsi() << ") at " << mPosition.x << ", " << mPosition.z;
+        }
+        else
+        {
+            delete camp;
+        }
+    }
+
+    // Update the world about my presence (an invisible lair is in the world
+    // for its creatures and the players near it, but never shown).
     gSpatialIndexManager->createInWorld(this);
+    if (isInvisible())
+    {
+        return;
+    }
 
     // Add us to the world.
     gMessageLib->broadcastContainmentMessage(this,this->getParentId(), -1);
@@ -376,8 +437,79 @@ void LairObject::spawn(void)
 //	Spawn the initial wave.
 //
 
+glm::vec3 LairObject::slotPosition(int32 slot)
+{
+    // Spots of its own for its slots (lair_slot_positions), where listed.
+    if (slot >= 0 && slot < static_cast<int32>(mSlotPositions.size()))
+    {
+        return mSlotPositions[slot];
+    }
+    if (!keepsHeight() || mWaveSize <= 1)
+    {
+        return mPosition;
+    }
+    // The lair's facing (a rotation about the vertical), and the line across it.
+    float yaw = 2.0f * std::atan2(mDirection.y, mDirection.w);
+    glm::vec3 across(std::cos(yaw), 0.0f, -std::sin(yaw));
+    float offset = (static_cast<float>(slot) - static_cast<float>(mWaveSize - 1) / 2.0f) * 1.2f;
+    return mPosition + across * offset;
+}
+
+uint64 LairObject::pickCreatureTemplate(int32 slot) const
+{
+    if (isStaged())
+    {
+        int32 start = mStage ? mStageEnd[mStage - 1] : 0;
+        int32 end = mStageEnd[mStage];
+        if (mWaveBoss && mStage == static_cast<int32>(mStageEnd.size()) - 1 && end - start > 1)
+        {
+            if (slot == 0)
+            {
+                return mCreatureTemplates[end - 1];
+            }
+            --end;
+        }
+        return mCreatureTemplates[start + (gRandom->getRand() % (end - start))];
+    }
+
+    uint8 creatureTypeIndex = gRandom->getRand() % (int32)100;	// Better to add all values...
+    for (int32 y = 0; y < MaxCreatureTypes; y++)
+    {
+        if (creatureTypeIndex <= this->mCreatureSpawnRate[y])
+        {
+            return this->mCreatureTemplates[y];
+        }
+    }
+    return 0;
+}
+
+void LairObject::spawnStageWave(void)
+{
+    mStageAlive = 0;
+    for (int32 i = 0; i < this->mWaveSize; i++)
+    {
+        uint64 creatureTemplate = pickCreatureTemplate(i);
+        uint64 npcNewId = creatureTemplate ? gWorldManager->getRandomNpNpcIdSequence() : 0;
+        this->mCreatureId[i] = npcNewId;
+        if (npcNewId != 0)
+        {
+            ++mStageAlive;
+            gNonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->slotPosition(i), this->mDirection, 0, this->getId());
+        }
+    }
+    LOG(INFO) << "Lair " << this->getId() << ": wave " << (mStage + 1) << " of " << mStageEnd.size()
+              << ", " << mStageAlive << " creatures";
+}
+
 void LairObject::spawnInitialWave(void)
 {
+    if (isStaged())
+    {
+        mStage = 0;
+        spawnStageWave();
+        return;
+    }
+
     // Let's do this very basic as a starter...
 
     // First we need X creatures :)
@@ -406,7 +538,7 @@ void LairObject::spawnInitialWave(void)
         {
             // Save the id of the creatures in my lair.
             this->mCreatureId[i] = npcNewId;
-            nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->mPosition, this->mDirection, 0, this->getId());
+            nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->slotPosition(i), this->mDirection, 0, this->getId());
         }
     }
 }
@@ -479,10 +611,22 @@ void LairObject::respawn(void)
             // placed at the mission's destination
             this->mSpawnPositionFixed = true;
         }
-        // We only support lair spawning outside, for now.
+        // Outdoors, or in a cave or bunker's cell (lair_cell; fixed position
+        // only, in the cell's own coordinates).
         this->mSpawnCell = 0;
+        if (this->hasInternalAttribute("lair_cell"))
+        {
+            this->mSpawnCell = this->getInternalAttribute<uint64>("lair_cell");
+            this->mSpawnPositionFixed = true;
+        }
 
         this->setParentId(this->mSpawnCell);
+
+        if (this->mSpawnCell || this->hasInternalAttribute("lair_keep_height"))
+        {
+            this->mSpawnPositionFixed = true;
+            this->mPosition.y = this->mStoredHeight;
+        }
 
         if (this->mSpawnPositionFixed)
         {
@@ -500,8 +644,48 @@ void LairObject::respawn(void)
 
             // Ge a random position withing given region.
             // Note that creature can spawn outside the region, since thay have a radius from the lair where thet are allowed to spawn.
-            this->mPosition.x = position.x + (gRandom->getRand() % (int32)(xWidth+1));
-            this->mPosition.z = position.z + (gRandom->getRand() % (int32)(zHeight+1));
+            // Not in a city or other no-build area, and within the lair's
+            // distance band from the nearest city if it has one
+            // (lair_min_city_distance, lair_max_city_distance; docs/SPAWNS.md):
+            // try again, a number of times, before settling for the last spot.
+            float minCityDistance = this->hasInternalAttribute("lair_min_city_distance") ? this->getInternalAttribute<float>("lair_min_city_distance") : 0.0f;
+            float maxCityDistance = this->hasInternalAttribute("lair_max_city_distance") ? this->getInternalAttribute<float>("lair_max_city_distance") : 1.0e9f;
+            // A point of interest's spawn (lair_at_poi): anywhere in its own
+            // small area around the place, which is a no-build area itself
+            // (Fort Tusken, a stronghold): no no-build or band test.
+            const bool atPoi = this->hasInternalAttribute("lair_at_poi")
+                && this->getInternalAttribute<std::string>("lair_at_poi") != "0";
+            // Not in water (KNOWN_ISSUES #59: a vynock lair in a Corellia lake),
+            // as the heightmap's water bit has it; a point of interest's spawn
+            // keeps no other test, so it has fewer tries.
+            const int attempts = atPoi ? 20 : 100;
+            for (int attempt = 0; attempt < attempts; ++attempt)
+            {
+                this->mPosition.x = position.x + (gRandom->getRand() % (int32)(xWidth+1));
+                this->mPosition.z = position.z + (gRandom->getRand() % (int32)(zHeight+1));
+                if (gHeightmap && gHeightmap->isWater(this->mPosition.x, this->mPosition.z) && attempt < attempts - 1)
+                {
+                    continue;
+                }
+                if (atPoi)
+                {
+                    break;
+                }
+                bool allowed = !gStructureManager || !gStructureManager->checkNoBuildRegion(this->mPosition);
+                if (allowed && (minCityDistance > 0.0f || maxCityDistance < 1.0e9f))
+                {
+                    float cityDistance = NpcManager::Instance()->distanceToNearestCity(this->mPosition);
+                    allowed = cityDistance >= minCityDistance && cityDistance <= maxCityDistance;
+                }
+                if (allowed)
+                {
+                    break;
+                }
+                if (attempt == attempts - 1)
+                {
+                    LOG(WARNING) << "Lair " << this->getId() << ": no spot in its distance band or outside the no-build areas";
+                }
+            }
             if (this->getParentId() == 0)
             {
                 // Heightmap only works outside.
@@ -530,6 +714,61 @@ void LairObject::respawn(void)
         {
             assert(false && "LairObject::respawn missing lair_passive_waves attribute");
             this->mPassiveWaves = 3;
+        }
+
+        // Waves (see LairObject.h).
+        mStageEnd.clear();
+        if (this->hasInternalAttribute("lair_wave_stages"))
+        {
+            std::stringstream stages(this->getInternalAttribute<std::string>("lair_wave_stages"));
+            std::string count;
+            int32 end = 0;
+            while (std::getline(stages, count, ','))
+            {
+                int32 n = std::atoi(count.c_str());
+                if (n <= 0 || end + n > MaxCreatureTypes)
+                {
+                    LOG(WARNING) << "Lair " << this->getId() << ": bad lair_wave_stages, no waves";
+                    mStageEnd.clear();
+                    break;
+                }
+                end += n;
+                mStageEnd.push_back(end);
+            }
+            for (int32 e : mStageEnd)
+            {
+                if (!mCreatureTemplates[e - 1])
+                {
+                    LOG(WARNING) << "Lair " << this->getId() << ": lair_wave_stages has more kinds than its group, no waves";
+                    mStageEnd.clear();
+                    break;
+                }
+            }
+            mWaveBoss = this->hasInternalAttribute("lair_wave_boss")
+                && this->getInternalAttribute<std::string>("lair_wave_boss") != "0";
+            if (this->hasInternalAttribute("lair_wave_delay"))
+            {
+                mWaveDelay = this->getInternalAttribute<uint64>("lair_wave_delay");
+            }
+            mStage = 0;
+            mNextWaveAt = 0;
+        }
+
+        // Spots of its own for its wave slots: "x,y,z;x,y,z;..." in the same
+        // coordinates as the lair (its cell's in a cell).
+        mSlotPositions.clear();
+        if (this->hasInternalAttribute("lair_slot_positions"))
+        {
+            std::stringstream spots(this->getInternalAttribute<std::string>("lair_slot_positions"));
+            std::string spot;
+            while (std::getline(spots, spot, ';'))
+            {
+                glm::vec3 p;
+                if (std::sscanf(spot.c_str(), "%f,%f,%f", &p.x, &p.y, &p.z) == 3)
+                {
+                    mSlotPositions.push_back(p);
+                }
+            }
         }
 
         // We do not spawn any babys yet.
@@ -644,7 +883,14 @@ void LairObject::respawn(void)
 
         // Put the lair in the Dormant queue.
         // I do not want all lair running at same respawn period to do their initial spawn at the same time.
-        this->mInitialSpawnDelay = (int64)this->getRespawnDelay() + (int64)(((uint64)gRandom->getRand() * 1000) % (this->getRespawnDelay() + 1));
+        // The first spawn after the zone starts waits one to two times the
+        // respawn delay, with the base at most Lair_First_Spawn_Max_Minutes
+        // (default 5): a rare lair with a long respawn delay (the krayts',
+        // 30 minutes) still appears soon after a start. 0 spawns every lair
+        // straight away, for testing (docs/SPAWNS.md).
+        uint64 firstSpawnMaxMs = (uint64)gWorldConfig->getConfiguration<uint32>("Lair_First_Spawn_Max_Minutes", (uint32)5) * 60 * 1000;
+        uint64 initialBase = std::min<uint64>(this->getRespawnDelay(), firstSpawnMaxMs);
+        this->mInitialSpawnDelay = (int64)initialBase + (int64)(((uint64)gRandom->getRand() * 1000) % (initialBase + 1));
         if (this->isMissionLair())
         {
             // the player is on the way: spawn on the next dormant tick
@@ -663,6 +909,33 @@ void LairObject::respawn(void)
 
 void LairObject::reportedDead(uint64 deadCreatureId)
 {
+    if (isStaged())
+    {
+        for (int32 i = 0; i < this->mWaveSize; i++)
+        {
+            if (deadCreatureId != 0 && deadCreatureId == this->mCreatureId[i])
+            {
+                this->mCreatureId[i] = 0;
+                if (--mStageAlive <= 0)
+                {
+                    // The wave is down: the next, or after the last, the
+                    // first again after the lair's respawn delay.
+                    uint64 delay = mWaveDelay;
+                    if (++mStage >= static_cast<int32>(mStageEnd.size()))
+                    {
+                        mStage = 0;
+                        delay = this->getRespawnDelay();
+                    }
+                    mNextWaveAt = Anh_Utils::Clock::getSingleton()->getLocalTime() + delay;
+                    LOG(INFO) << "Lair " << this->getId() << ": wave down, wave " << (mStage + 1)
+                              << " in " << (delay / 1000) << " s";
+                }
+                return;
+            }
+        }
+        return;
+    }
+
     bool found = false;
 
     // this->mCreatureId[i] = npcNewId;
@@ -673,7 +946,13 @@ void LairObject::reportedDead(uint64 deadCreatureId)
             found = true;
 
             // We have to make a new passive spawn( of the same kind of creature ??).
-            this->mPassiveCreature[i]--;
+            // An invisible lair (a camp) cannot be destroyed and so never
+            // resets: it replaces its creatures without end, or it would
+            // stay empty until the zone restarted.
+            if (!isInvisible())
+            {
+                this->mPassiveCreature[i]--;
+            }
 
             uint64 creatureTemplate = 0;
             uint8 creatureTypeIndex = gRandom->getRand() % (int32)100;	// Better to add all values...
@@ -699,7 +978,7 @@ void LairObject::reportedDead(uint64 deadCreatureId)
                 // Save the id of the creatures in my lair.
                 this->mCreatureId[i] = npcNewId;
                 // nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getId());
-                nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->mPosition, this->mDirection, 0, this->getId());
+                nonPersistentNpcFactory->requestNpcObject(NpcManager::Instance(), creatureTemplate, npcNewId, this->getParentId(), this->slotPosition(i), this->mDirection, 0, this->getId());
             }
         }
     }

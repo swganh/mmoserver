@@ -105,7 +105,7 @@ void NonPersistentItemFactory::handleDatabaseJobComplete(void* ref,DatabaseResul
         }
         else if (item->getLoadState() == LoadState_Loaded && asyncContainer->mOfCallback)
         {
-            asyncContainer->mOfCallback->handleObjectReady(item);
+            asyncContainer->mOfCallback->handleObjectReady(item, NULL);
         }
     }
     break;
@@ -115,7 +115,7 @@ void NonPersistentItemFactory::handleDatabaseJobComplete(void* ref,DatabaseResul
         _buildAttributeMap(asyncContainer->mObject,result);
         if ((asyncContainer->mObject->getLoadState() == LoadState_Loaded) && (asyncContainer->mOfCallback))
         {
-            asyncContainer->mOfCallback->handleObjectReady(asyncContainer->mObject);
+            asyncContainer->mOfCallback->handleObjectReady(asyncContainer->mObject, NULL);
         }
     }
     break;

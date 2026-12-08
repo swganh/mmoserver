@@ -397,6 +397,15 @@ outdoor objects are off by up to twice the indoor offset.
 Works, but needs a high concentration to return resources reliably; the
 formula in `ArtisanManager::sampleEvent` may need tuning.
 
+How it works (Dec 2026): a try succeeds with 45% plus a quarter of the
+surveying skill mod (a novice about 50%, a master about 70%); below a
+concentration of 88 - 1.12 x that chance nothing can be sampled
+(`density_below_threshold`): about 34% for a novice, 10% for a master; a
+success yields about a twentieth to a tenth of the concentration, by
+skill. The formula is the old SWGANH team's, with no source noted; players
+remember low concentrations failing often. Left as it is until a guide's
+sampling pages give the rule.
+
 ### 5a. No harvestable resources on a fresh install — fix needs testing
 
 The Windows installer spawns resources only with the optional
@@ -960,13 +969,17 @@ The radial's harvest meat/hide/bone entries now hang under Harvest corpse
 variegated womp rats have no quantities yet (the 2003 table lists no
 resources), so they yield nothing. Milking is not done.
 
-### 26. Sampling into a full resource container records the wrong amount — open
+### 26. Sampling into a full resource container records the wrong amount — fixed, to test
 
 `ArtisanManager` (sampling): when a sample overflows a container of the
 same resource, the container is filled to its maximum and the rest goes in
 a new one, but the database update writes the overflowing total, not the
 maximum, so the container holds more than it can after a reload. Found
 while writing the scout harvest, which does not share the bug.
+
+Fixed (Dec 2026): the update writes the maximum. To test: sample into a
+container near full (the frog's resources), relog: the full one shows its
+maximum and the rest is in a new container.
 
 ### 27. Items can't be put in the bank — fixed
 

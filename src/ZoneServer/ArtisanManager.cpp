@@ -693,8 +693,10 @@ void	ArtisanManager::finishSampling(PlayerObject* player, CurrentResource* resou
                     resCont->setAmount(maxAmount);
 
                     gMessageLib->sendResourceContainerUpdateAmount(resCont,player);
+                    // The container is full: its maximum, not the overflowing
+                    // total (KNOWN_ISSUES #26); the rest goes in a new one.
                     stringstream query_stream;
-                    query_stream << "UPDATE "<<gWorldManager->getDatabase()->galaxy()<<".resource_containers SET amount=" << newAmount
+                    query_stream << "UPDATE "<<gWorldManager->getDatabase()->galaxy()<<".resource_containers SET amount=" << maxAmount
                                  << " WHERE id=" << resCont->getId();
                     gWorldManager->getDatabase()->executeAsyncSql(query_stream);
                     gObjectFactory->requestNewResourceContainer(inventory,resource->getId(),inventory->getId(),99,selectedNewAmount);

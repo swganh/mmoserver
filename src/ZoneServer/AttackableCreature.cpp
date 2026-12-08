@@ -121,7 +121,11 @@ void AttackableCreature::prepareCustomRadialMenu(CreatureObject* creatureObject,
             mRadialMenu->addItem(2,1,radId_loot,radAction_ObjCallback, "@ui_radial:loot");
 
             //Harvesting of Corpse :D
-            if(creatureObject->checkSkill(31) && this->allowedToLoot(creatureObject->getId(), creatureObject->getGroupId()))
+            // Only a body with something to harvest (an animal's meat, hide or
+            // bone; not a trooper), and only once.
+            const bool harvestable = (this->hasAttribute("res_meat") || this->hasAttribute("res_hide") || this->hasAttribute("res_bone"))
+                && !this->isHarvested();
+            if(harvestable && creatureObject->checkSkill(31) && this->allowedToLoot(creatureObject->getId(), creatureObject->getGroupId()))
             {
                 mRadialMenu->addItem(4,0,radId_serverHarvestCorpse, radAction_ObjCallback, "@sui:harvest_corpse");
 

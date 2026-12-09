@@ -31,6 +31,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "StateManager.h"
 #include "CellObject.h"
 #include "WorldManager.h"
+#include "SpatialIndexManager.h"
 #include "NetworkManager/Message.h"
 
 //=============================================================================
@@ -73,8 +74,31 @@ void ObjectController::_handleSitServer(uint64 targetId,Message* message,ObjectC
             {
                 // outside
                 playerObject->updatePosition(chairCell,chair_position);
-			
-			//this->mDirection = Anh_Math::Quaternion();
+
+			// Face the way the chair faces: the client sends only the
+			// chair's position, so find the chair there (the nearest
+			// object within a few centimetres of it).
+			ObjectSet nearby;
+			gSpatialIndexManager->getObjectsInRange(playerObject, &nearby, ObjType_Tangible, 2.0f, true);
+			Object* chair = NULL;
+			float chairDistance = 0.1f;
+			for (Object* candidate : nearby)
+			{
+				if (candidate->getParentId() != chairCell)
+				{
+					continue;
+				}
+				float distance = glm::distance(candidate->mPosition, chair_position);
+				if (distance < chairDistance)
+				{
+					chair = candidate;
+					chairDistance = distance;
+				}
+			}
+			if (chair)
+			{
+				playerObject->mDirection = chair->mDirection;
+			}
 
 			if(chairCell)
 			{
@@ -89,6 +113,13 @@ void ObjectController::_handleSitServer(uint64 targetId,Message* message,ObjectC
 			//gMessageLib->sendPostureAndStateUpdate(playerObject);
 
 			gMessageLib->sendSitOnObject(playerObject);
+
+			// The chair state, which the client sits the player in the chair
+			// by (it was never set: the player sat on the ground at the
+			// chair). Set directly: the state's own rules refuse it once the
+			// player's locomotion is sitting (sitting down first, then
+			// choosing the chair). The posture change below sends it.
+			playerObject->states.toggleActionOn(CreatureState_SittingOnChair);
             }
         }
         // sitting on ground

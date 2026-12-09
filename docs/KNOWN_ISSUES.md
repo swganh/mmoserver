@@ -1538,6 +1538,13 @@ Placed again: the fire and chair looked right; the panel stood too far out
 it at (2.3, 0.3), before the tent's door.
 It stood against the tent's wall; migration 115 puts it where the tester
 stood in game, (2.1, 1.3), turned toward the fire.
+Confirmed on the VM: the basic camp looks right. Sitting in its chair put
+the player on the ground at the chair, facing as before: `/sitServer` with a
+chair moved the player there but never set the chair state
+(`CreatureState_SittingOnChair`, by which the client seats a player in a
+chair) nor turned the player. It now sets the state and gives the player
+the chair's facing (the chair found at the position the client sends). To
+test: sitting in a camp chair seats the player in it, facing the fire.
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

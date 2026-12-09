@@ -1916,7 +1916,7 @@ level, its legs in the hillside. The server sends only a creature's
 position and heading; how the model sits on the ground is the client's. To
 look at later, if anything the server sends can change it.
 
-### 54. A creature's special attack shows its animation without sound — open
+### 54. A creature's special attack shows its animation without sound — fixed, to retest
 
 Seen with #51: the krayt's roar animation played without its sound. The
 roar is its attack: the server sends a combat action with the animation
@@ -1948,10 +1948,30 @@ creature weapon with its `weaponEffect` and `attackType`), closer to the
 original game, but the creature is still silent: the sounds heard were the
 player's own (`afflicted_rodian_m_hit`, `_hurt`, as a Rodian is hit).
 Sending hard hits as `creature_attack_medium` changed nothing either, and
-was reverted. Still open:
-how the client picks a creature's attack sound (cr_<creature>_attack_lgt
-and _attack_hvy) for an attack; the creature's animation data in the
-client is the next place to look.
+was reverted.
+
+Found from the client's files (Dec 2026, to retest). The client plays a
+creature's attack sound from an event in its attack animation, mapped by
+the creature's `.cdf` (`attacklight` to `cr_<creature>_attack_lgt`). The
+chain, for a combat action from the server:
+- `combat/combat_manager.iff` has `creature_attack_light`: the attacker
+  plays the action `attack_light` (`playback/play_2_face.pst`).
+- `appearance/ash/creature_base.ash`, in its combat state, maps
+  `attack_light` to `cbt_stand_combat_attack_light` (standing) or
+  `add_cbt_attack_add` (moving), and `attack_ranged` to `cbt_attack_ranged`.
+- The creature's `.lat` names the files: the rat's light attack
+  (`rat_cbt_stand_combat_attack_light.ans`) has `event_attacklight`, its
+  ranged attack (`rat_cbt_attack_ranged.ans`) only `fire1`.
+On the VM every creature played its ranged attack (a rat played
+`rat_cbt_attack_ranged`), so it made no attack sound. Both weapons tried
+were the reason: the player's bare hands derive from the creature default
+weapon, which derives from `object/weapon/base/shared_base_weapon.iff`
+(game object type 0x20000, weapon; effect `bolt`). Neither sets a melee
+type. The melee templates do: `object/weapon/melee/base/shared_base_melee.iff`
+is 0x20001 (melee), and a knife base 0x20007 (melee 1h); all of them inherit
+attack type 1 from the base, so that field is not what decides it.
+Creatures now fight with the melee base (no appearance, as the base).
+To test: a rat or a krayt plays its light attack and its attack sound.
 
 ### 24. A cloned player stays a corpse — fixed
 

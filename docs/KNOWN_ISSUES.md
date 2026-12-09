@@ -1533,6 +1533,9 @@ pots and the back light, and the chair behind it facing it.
 Placed again: the cot is longer than allowed for and still touched the
 fire. Migration 113 puts the fire at the camp's front (-0.3, -0.5), the
 chair to its right facing it and the control panel further out (-2.5, -1.0).
+Placed again: the fire and chair looked right; the panel stood too far out
+(in a 2005 screenshot it is just in front of the tent). Migration 114 puts
+it at (2.3, 0.3), before the tent's door.
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

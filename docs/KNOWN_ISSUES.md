@@ -1536,6 +1536,8 @@ chair to its right facing it and the control panel further out (-2.5, -1.0).
 Placed again: the fire and chair looked right; the panel stood too far out
 (in a 2005 screenshot it is just in front of the tent). Migration 114 puts
 it at (2.3, 0.3), before the tent's door.
+It stood against the tent's wall; migration 115 puts it where the tester
+stood in game, (2.1, 1.3), turned toward the fire.
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

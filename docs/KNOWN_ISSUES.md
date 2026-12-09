@@ -1530,6 +1530,9 @@ Placed on the VM: the frame was right (each piece at its offset), but the
 cot's far end ran into the fire; the .cdf's yaw turns the other way from
 the one assumed. Migration 112 moves the fire to (0.8, 1.5), between the
 pots and the back light, and the chair behind it facing it.
+Placed again: the cot is longer than allowed for and still touched the
+fire. Migration 113 puts the fire at the camp's front (-0.3, -0.5), the
+chair to its right facing it and the control panel further out (-2.5, -1.0).
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

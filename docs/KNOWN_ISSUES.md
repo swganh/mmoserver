@@ -1916,7 +1916,7 @@ level, its legs in the hillside. The server sends only a creature's
 position and heading; how the model sits on the ground is the client's. To
 look at later, if anything the server sends can change it.
 
-### 54. A creature's special attack shows its animation without sound — fixed, to retest
+### 54. A creature's special attack shows its animation without sound — fixed for most creatures; krayt open
 
 Seen with #51: the krayt's roar animation played without its sound. The
 roar is its attack: the server sends a combat action with the animation
@@ -1972,6 +1972,12 @@ is 0x20001 (melee), and a knife base 0x20007 (melee 1h); all of them inherit
 attack type 1 from the base, so that field is not what decides it.
 Creatures now fight with the melee base (no appearance, as the base).
 To test: a rat or a krayt plays its light attack and its attack sound.
+Retested on the VM (Dec 2026): rats attack with their light attack and are
+heard. The krayt needs more looking at. Its light attack
+(`lizard_giant_cbt_stand_combat_attack_light.ans`) and its moving attack
+(`lizard_giant_cbt_attack_add.ans`) both carry `event_attacklight`, and the
+canyon krayt's `.cdf` maps it to `cr_canyon_krayt_dragon_attack_lgt.snd`;
+it may be a client fault.
 
 ### 24. A cloned player stays a corpse — fixed
 

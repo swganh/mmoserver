@@ -1474,7 +1474,7 @@ look like the host (#40), so long runs wait for a separate machine
 On the VM (Nov 2026), all the servers then ran about 19 hours, idle and
 with a client connecting, without a crash.
 
-### 43. Camps have no terminal, and their layout and chair look wrong — terminal fixed, needs testing; layout open
+### 43. Camps have no terminal, and their layout and chair look wrong — terminal fixed; basic camp layout fixed, to retest
 
 Found in the step 2 test pass (T39, Nov 2026): a basic camp placed with
 its tent, torches, decorative campfire and chair, but no camp terminal,
@@ -1509,6 +1509,23 @@ request now; confirmed on the VM: the owner gets Disband, a guest doesn't. Layou
 (`object/building/poi/shared_scout_camp_s0`–`s5`) that brings its own tent
 and furniture; the server adds only the basic camp's campfire and chair
 (item rows), which may double what the POI already has. Still open.
+
+Placed on the VM (Dec 2026): the client's pieces (tent, two torches, cot,
+pots) were together, but the campfire and chair stood well apart from
+them. The POI has no appearance of its own: its
+`clientdata/poi/shared_scout_camp_s0.cdf` places the cot, two kitchen pots,
+a portable stove, the tent and two camp lights at offsets from the camp
+(listed in migration 111), so the fire and chair don't double anything.
+Two faults put ours elsewhere: the camp was sent turned by (0, 1, 0, 1),
+not a unit quaternion, which turns the client's pieces while our rows are
+plain world offsets; and each item took the player's facing. The camp is
+now unturned, items keep their row's facing, and migration 111 puts the
+basic camp's fire, chair and control panel among the client's pieces,
+matching a 2003 screenshot of a basic camp (the swganh wiki's Camping
+(Skill Modifier) page; RECONSTRUCTED spots). To test: a basic camp has its
+fire in front of the tent by the pots, the chair facing it. The other
+camps' control panels (2, 0, 3) are offsets in the same frame now and may
+need moving once each camp is seen.
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

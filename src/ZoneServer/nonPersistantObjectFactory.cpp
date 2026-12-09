@@ -216,8 +216,8 @@ TangibleObject* NonPersistantObjectFactory::spawnTangible(StructureItemTemplate*
 
 	tangible->setModelString(placableTemplate->structureObjectString);
 
-	//create it in the world
-	tangible->mDirection = player->mDirection;
+	// It keeps its template's facing (a camp's chair faces its fire), not
+	// the player's.
 	//tangible->setTypeOptions(0xffffffff);
 
 	gWorldManager->addObject(tangible);			

@@ -1538,7 +1538,7 @@ The instrument's default attributes in the database are placeholders:
 condition "###/###" and an owner of "Players Name here (Needs code)". Small
 data to fix with a migration.
 
-### 47. A musician doesn't hear their own music — fixed, to test
+### 47. A musician doesn't hear their own music — fixed
 
 Found in the step 2 test pass (Nov 2026): playing the Nalargon, the
 musician's own client plays no music; another character listening hears
@@ -1549,7 +1549,7 @@ id, or listening to themselves). To look at.
 Fixed (Dec 2026): the client plays a performance's music only for those
 listening to the performer; starting a dance set the dancer listening to
 themselves, starting music didn't. It does now. To test: play an
-instrument; you hear it, and so does a listener.
+instrument; you hear it, and so does a listener. Confirmed on the VM (Dec 2026).
 
 ### 48. A generic guild hall wasn't placed, and its lots were lost — fixed
 

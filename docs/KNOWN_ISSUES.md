@@ -1526,6 +1526,10 @@ matching a 2003 screenshot of a basic camp (the swganh wiki's Camping
 fire in front of the tent by the pots, the chair facing it. The other
 camps' control panels (2, 0, 3) are offsets in the same frame now and may
 need moving once each camp is seen.
+Placed on the VM: the frame was right (each piece at its offset), but the
+cot's far end ran into the fire; the .cdf's yaw turns the other way from
+the one assumed. Migration 112 moves the fire to (0.8, 1.5), between the
+pots and the back light, and the chair behind it facing it.
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

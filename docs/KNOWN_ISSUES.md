@@ -384,13 +384,21 @@ just "[]:". The first hall's 36 stormtroopers ("Joe...") are not in the
 original tutorial, but the script does use some NPCs from the same block
 (the item room and bank room officers).
 
-### 5c. Object positions inside buildings are mirrored — open
+### 5c. Object positions inside buildings are mirrored — not a bug
 
 `Object::getWorldPosition` computes a building's contents at (-x, -z) of
 where they should be (for an unrotated building, world = (-x, y, -z)
 instead of (x, y, z)). Everything inside uses the same formula, so players
 and NPCs in a building see each other, but distances between indoor and
 outdoor objects are off by up to twice the indoor offset.
+
+Measured on the VM (Dec 2026): the two Imperial mission terminals in
+Bestine's building 926472 (rotated 51 degrees), with the player standing at
+each: the client's radar read -1151, -3616 and -1159, -3625; the formula
+gives -1151, -3615 and -1161, -3626 (the server's examine says the same),
+while a plain rotation of the cell position gives -1134, -3588 or
+-1169, -3566. The formula looks mirrored but matches SWG's conventions for
+a building's cells: it is right, nothing to change.
 
 ### 5d. Sampling often yields nothing at low concentration — open
 

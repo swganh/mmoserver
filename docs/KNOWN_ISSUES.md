@@ -1555,6 +1555,10 @@ and moves every camp's control panel clear of the furniture, facing the
 fire. The Quality camp has its own cooking fire (a roasting spit) and gets
 none. The chairs settle the .cdf's yaw: facing (sin h, cos h). To test:
 each camp has its fire among its pieces and its panel clear of them.
+Placed on the VM: the improved camp looked right, but its chairs couldn't
+be selected or sat on: they are the .cdf's, drawn by the client with no
+server object. Migration 117 puts a server chair (camp_chair_s2) on each of
+the four, at the .cdf's position and yaw. No other camp's .cdf has chairs.
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

@@ -1546,6 +1546,16 @@ chair) nor turned the player. It now sets the state and gives the player
 the chair's facing (the chair found at the position the client sends). To
 test: sitting in a camp chair seats the player in it, facing the fire.
 
+The other camps (Dec 2026): the improved camp's own pieces were right, but
+it had no fire (only the basic camp had a campfire row). From the five
+camps' .cdf files (listed in migration 116), migration 116 gives the
+Elite, Improved, Luxury and multi camps a campfire at the clear ground
+nearest each camp's centre (the improved camp's where its four chairs face)
+and moves every camp's control panel clear of the furniture, facing the
+fire. The Quality camp has its own cooking fire (a roasting spit) and gets
+none. The chairs settle the .cdf's yaw: facing (sin h, cos h). To test:
+each camp has its fire among its pieces and its panel clear of them.
+
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't
 built (roadmap step 7), so the terminal does nothing yet.

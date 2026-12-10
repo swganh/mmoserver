@@ -1562,11 +1562,17 @@ the four, at the .cdf's position and yaw. No other camp's .cdf has chairs.
 The Elite camp's fire was off; migration 118 puts it where the tester stood
 in game, (3.0, -0.2), and its control panel beside it.
 
-Not checked yet: the camp deeds and the camps they place don't match by
-name (structure_deed_data): the Elite kit places structure 5 (multi camp,
-s4), the multi kit 2 (Elite Camp, s1), the Luxury kit 6 (Quality Camp, s5)
-and the Quality kit 4 (Luxury Camp, s3); Basic and Improved match. To check
-against the client's names for the kits and the camps.
+The camp deeds and the camps' names didn't match (structure_deed_data
+against structure_type_data). Ordered by the skill each kit needs, the kits
+place the layouts in order (Basic s0, Multi s1, Improved s2, Quality s3,
+Elite s4, Luxury s5), and the wiki's High Quality, Field Base and High Tech
+Field Base screenshots match s3, s4 and s5: the deeds were right, four
+names (shown on the control panel) were not. Migration 119 fixes the names
+and adds what the screenshots show and the .cdf files lack: six folding
+chairs round the High Quality camp's fire, and four white chairs round each
+of the High Tech camp's two tables with a campfire near them (its roasting
+spit stands well away). The Field Base screenshot shows no fire; migration
+116 gave its camp one, kept unless it looks wrong.
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

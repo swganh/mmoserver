@@ -1559,6 +1559,14 @@ Placed on the VM: the improved camp looked right, but its chairs couldn't
 be selected or sat on: they are the .cdf's, drawn by the client with no
 server object. Migration 117 puts a server chair (camp_chair_s2) on each of
 the four, at the .cdf's position and yaw. No other camp's .cdf has chairs.
+The Elite camp's fire was off; migration 118 puts it where the tester stood
+in game, (3.0, -0.2), and its control panel beside it.
+
+Not checked yet: the camp deeds and the camps they place don't match by
+name (structure_deed_data): the Elite kit places structure 5 (multi camp,
+s4), the multi kit 2 (Elite Camp, s1), the Luxury kit 6 (Quality Camp, s5)
+and the Quality kit 4 (Luxury Camp, s3); Basic and Improved match. To check
+against the client's names for the kits and the camps.
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

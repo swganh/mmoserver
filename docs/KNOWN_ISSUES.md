@@ -432,7 +432,7 @@ just "[]:". The first hall's 36 stormtroopers ("Joe...") are not in the
 original tutorial, but the script does use some NPCs from the same block
 (the item room and bank room officers).
 
-### 5c. Object positions inside buildings are mirrored — not a bug
+### 5c. Object positions inside buildings are mirrored — right for half the buildings; fixed (migration 120)
 
 `Object::getWorldPosition` computes a building's contents at (-x, -z) of
 where they should be (for an unrotated building, world = (-x, y, -z)
@@ -447,6 +447,21 @@ gives -1151, -3615 and -1161, -3626 (the server's examine says the same),
 while a plain rotation of the cell position gives -1134, -3588 or
 -1169, -3566. The formula looks mirrored but matches SWG's conventions for
 a building's cells: it is right, nothing to change.
+
+Revisited (Dec 2026), from the client's world snapshot (`snapshot/tatooine.ws`):
+the formula was right only for buildings whose `oY` is positive. The
+snapshot places each static building with the same four rotation numbers as
+the `buildings` table, under the same object ids, but the table has the
+snapshot's first and third as its `oY` and `oW`: swapped. The formula undid
+the swap when `oY` was positive (as for building 926472) and turned the
+other 115 buildings the wrong way. Tested against the snapshot's own walls,
+lamps and terminals round each Tatooine building: the fewest stand inside a
+building's footprint with the swap undone (185, against 203 before and
+217-285 turned round or mirrored). Migration 120 swaps the static buildings'
+`oY` and `oW` back, and `getWorldPosition` is now a plain rotation, as for
+any other object (player houses, made by the server, already were; their
+signs (#30) use it). Building 926472's terminals come out where the radar
+read them, as before: -1151.4, -3615.1 and -1160.7, -3626.4.
 
 ### 5d. Sampling often yields nothing at low concentration — open
 

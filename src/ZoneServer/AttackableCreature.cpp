@@ -1081,9 +1081,7 @@ CreatureObject* AttackableCreature::_nearestReachable(void)
     return nearest;
 }
 
-// A world position in this creature's cell's coordinates: the inverse of
-// Object::getWorldPosition (the building's angle A; a cell offset at angle
-// phi = atan2(x, z) lies in the world at angle pi - A + phi).
+// A world position in this creature's cell's coordinates.
 glm::vec3 AttackableCreature::_worldToCell(const glm::vec3& world) const
 {
     const Object* root = getRootParent();
@@ -1091,10 +1089,7 @@ glm::vec3 AttackableCreature::_worldToCell(const glm::vec3& world) const
     {
         return world;
     }
-    glm::vec3 d = world - root->mPosition;
-    float length = std::sqrt(d.x * d.x + d.z * d.z);
-    float phi = std::atan2(d.x, d.z) + glm::angle(root->mDirection) - 3.14159265f;
-    return glm::vec3(std::sin(phi) * length, d.y, std::cos(phi) * length);
+    return Object::toBuildingCoordinates(root, world);
 }
 
 void AttackableCreature::_chase(void)

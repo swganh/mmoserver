@@ -37,6 +37,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Utils/logger.h"
 
 #include "ZoneServer/BuildingObject.h"
+#include "ZoneServer/Object.h"
 #include "ZoneServer/WorldManager.h"
 
 BuildingCollision* BuildingCollision::Instance()
@@ -152,18 +153,12 @@ const BuildingCollision::Outside* BuildingCollision::_outside(const std::string&
 
 glm::vec3 BuildingCollision::toBuilding(const Object* building, const glm::vec3& world)
 {
-    glm::vec3 d = world - building->mPosition;
-    float length = std::sqrt(d.x * d.x + d.z * d.z);
-    float phi = std::atan2(d.x, d.z) + glm::angle(building->mDirection) - 3.14159265f;
-    return glm::vec3(std::sin(phi) * length, d.y, std::cos(phi) * length);
+    return Object::toBuildingCoordinates(building, world);
 }
 
 glm::vec3 BuildingCollision::fromBuilding(const Object* building, const glm::vec3& local)
 {
-    float length = std::sqrt(local.x * local.x + local.z * local.z);
-    float theta = glm::angle(building->mDirection) - std::atan2(local.x, local.z);
-    return glm::vec3(building->mPosition.x + std::sin(theta) * length, building->mPosition.y + local.y,
-                     building->mPosition.z - std::cos(theta) * length);
+    return building->mPosition + glm::normalize(building->mDirection) * local;
 }
 
 const BuildingCollision::Footprint* BuildingCollision::_footprint(const Object* building)

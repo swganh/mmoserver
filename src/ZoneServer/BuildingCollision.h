@@ -59,9 +59,9 @@ public:
     // Whether a building's outer walls stand between two outdoor points.
     bool blocksSight(const glm::vec3& from, const glm::vec3& to);
 
-    // A world position in a building's own coordinates (its layout's): the
-    // inverse of Object::getWorldPosition, as the server places things in
-    // the building's cells.
+    // A world position in a building's own coordinates (its layout's), as
+    // the server places things in the building's cells
+    // (Object::toBuildingCoordinates).
     static glm::vec3 toBuilding(const Object* building, const glm::vec3& world);
     // The reverse: a position in the building's coordinates in the world,
     // as Object::getWorldPosition.

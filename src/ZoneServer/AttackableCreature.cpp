@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "ZoneServer/AttackableCreature.h"
 #include "ZoneServer/Faction.h"
+#include "Common/LineOfSight.h"
 #include <algorithm>
 #include <sstream>
 
@@ -527,7 +528,8 @@ bool AttackableCreature::isTargetWithinWeaponRange(void) const
     bool inRange = false;
     if (CreatureObject* targetCreature = dynamic_cast<CreatureObject*>(this->getTarget()))
     {
-        inRange = gWorldManager->objectsInRange(this->getId(), targetCreature->getId(), this->getWeaponMaxRange());
+        inRange = gWorldManager->objectsInRange(this->getId(), targetCreature->getId(), this->getWeaponMaxRange())
+                  && _canSee(targetCreature);
     }
     /*
     if (inRange)
@@ -850,7 +852,7 @@ AttackableCreature* AttackableCreature::_nearestEnemy(float range)
             continue;
         }
         float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
-        if (distance <= nearestDistance)
+        if (distance <= nearestDistance && _canSee(other))
         {
             nearest = other;
             nearestDistance = distance;
@@ -1017,7 +1019,29 @@ bool AttackableCreature::_sameBuilding(const Object* other) const
 
 bool AttackableCreature::_inReach(CreatureObject* other) const
 {
-    return glm::distance(getWorldPosition(), other->getWorldPosition()) <= getWeaponMaxRange();
+    return glm::distance(getWorldPosition(), other->getWorldPosition()) <= getWeaponMaxRange()
+           && _canSee(other);
+}
+
+// Line of sight over the open ground, from the heightmap (KNOWN_ISSUES #66):
+// a hill or ridge between them hides the other. Both must be outdoors;
+// inside buildings, and against buildings, nothing is known yet (the
+// client's collision data), so it sees. Eyes and the aim point are a
+// little above the ground at each end.
+bool AttackableCreature::_canSee(const CreatureObject* other) const
+{
+    if (!other || getParentId() != 0 || other->getParentId() != 0
+            || !Heightmap::isHeightmapCacheAvaliable())
+    {
+        return true;
+    }
+    const float kEyeHeight = 1.5f;
+    const float kAimHeight = 1.0f;
+    common::SightPoint eye {mPosition.x, mPosition.y + kEyeHeight, mPosition.z};
+    common::SightPoint aim {other->mPosition.x, other->mPosition.y + kAimHeight, other->mPosition.z};
+    return !common::TerrainHides(eye, aim, [](float x, float z) {
+        return gHeightmap->getCachedHeight(x, z);
+    });
 }
 
 // The nearest creature or player it can reach now: one already fighting it
@@ -1034,7 +1058,7 @@ CreatureObject* AttackableCreature::_nearestReachable(void)
             continue;
         }
         float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
-        if (distance <= nearestDistance)
+        if (distance <= nearestDistance && _canSee(other))
         {
             nearest = other;
             nearestDistance = distance;
@@ -1117,16 +1141,24 @@ void AttackableCreature::_chase(void)
     setDirection(toTarget.x, toTarget.z);
 
     // Close enough to strike: stay, a little short of the weapon's reach.
+    // Not while a hill hides the target: it comes on until it can see it
+    // (KNOWN_ISSUES #66), up to close quarters.
     float reach = getWeaponMaxRange();
-    if (distance <= reach * 0.9f)
+    bool seen = _canSee(target);
+    if (distance <= reach * 0.9f && seen)
     {
         return;
     }
     float speed = getStalkerSpeed() > 0 ? getStalkerSpeed() : kChaseSpeed;
     float step = speed * activeDefaultPeriodTime / 1000.0f;
-    if (step > distance - reach * 0.75f)
+    float stopAt = seen ? reach * 0.75f : 1.5f;
+    if (step > distance - stopAt)
     {
-        step = distance - reach * 0.75f;
+        step = distance - stopAt;
+    }
+    if (step <= 0.0f)
+    {
+        return;
     }
     glm::vec3 position = mPosition + toTarget * (step / distance);
 

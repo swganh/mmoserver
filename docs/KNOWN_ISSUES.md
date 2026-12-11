@@ -13,13 +13,22 @@ with a client), or **fixed**.
 
 ## Connection and stability
 
-### 66. NPCs attack through walls (no line of sight) — open, needs collision data
+### 66. NPCs attack through walls (no line of sight) — terrain done, to test; buildings open
 
 Seen Dec 2026 at Bestine: a garrison dark trooper shot a player through a
 building. The server knows no walls: a creature attacks whoever is within
 its weapon's reach. Line of sight needs the buildings' collision meshes
 (the client's .pob/.flr files, `data/navigation`), the same data as
 pathfinding; it comes with that.
+
+Stage 1, the terrain (Dec 2026, to test): a creature or NPC outdoors now
+attacks only what the ground doesn't hide (`common::TerrainHides`, from the
+heightmap: a sight line from 1.5 m above it to 1 m above the target,
+sampled every metre, hidden where the ground rises 0.5 m above the line).
+A hidden target is chased until it is seen, as near as 1.5 m. Inside
+buildings, and against buildings, it still sees everything. To test: a
+creature on the far side of a ridge or dune doesn't hit a player until it
+comes over it.
 
 ### 65. The mission browser's X doesn't close it — open, client side
 

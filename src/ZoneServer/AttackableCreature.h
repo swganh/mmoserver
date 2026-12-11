@@ -403,6 +403,9 @@ public:
     bool _sameBuilding(const Object* other) const;
     AttackableCreature* _nearestEnemy(float range);
     bool _inReach(CreatureObject* other) const;
+    // Whether nothing it knows of stands between it and the other (the
+    // terrain, outdoors; KNOWN_ISSUES #66).
+    bool _canSee(const CreatureObject* other) const;
     CreatureObject* _nearestReachable(void);
     bool mFixedInPlace = false;	// in a cell or at a lair's own height: no roaming or chasing
 

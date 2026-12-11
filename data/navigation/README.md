@@ -1,13 +1,22 @@
 # Navigation data (from your own client)
 
-The zone servers will read the floors and path graphs of buildings, caves
-and dungeons from here, so that NPCs can find their way through them
-(pathfinding; not read yet). These are the client's own files: they are
+The zone servers read the buildings' collision from here, so that creatures
+can't see or shoot through walls (KNOWN_ISSUES #66; their outer walls now),
+and will read the floors and path graphs of buildings, caves and dungeons so
+that NPCs can find their way through them (pathfinding; not read yet). These are the client's own files: they are
 not in the repository and must not be committed. Extract them from your
 client into this folder:
 
     python3 -I tools/client/tre.py extract <client folder> '*.pob' data/navigation --archives tools/client/publish14_archives.txt
     python3 -I tools/client/tre.py extract <client folder> 'appearance/collision/*.flr' data/navigation --archives tools/client/publish14_archives.txt
+
+Then list which layout each building template uses (the servers read this
+file, `building_layouts.txt`, from here):
+
+    python3 -I tools/client/building_layouts.py <client folder> --archives tools/client/publish14_archives.txt
+
+`build_server.sh` links this folder next to the servers as `navigation/`.
+Without `building_layouts.txt`, buildings don't block line of sight.
 
 `tre.py` keeps the paths inside the archives, so this folder ends up with
 `appearance/*.pob` and `appearance/collision/*.flr`. With a tool such as

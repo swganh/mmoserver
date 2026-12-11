@@ -57,6 +57,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "Food.h"
 #include "NonPersistentItemFactory.h"
+#include "LootManager.h"
+#include "BuildingCollision.h"
 #include "NonPersistentNpcFactory.h"
 #include "nonPersistantObjectFactory.h"
 #include "ObjectControllerCommandMap.h"
@@ -257,6 +259,9 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     factionSettings.warFadePerHour = configuration_variables_map_["factionWarFadePerHour"].as<float>();
     factionSettings.warPriceRise = configuration_variables_map_["factionWarPriceRise"].as<float>();
     FactionManager::Init(mDatabase, factionSettings);
+    LootManager::Init(mDatabase);
+    // Buildings' outer walls, for line of sight (KNOWN_ISSUES #66).
+    gBuildingCollision->init("navigation/");
     (void)ForageManager::Instance();
     (void)ScoutManager::Instance();
     (void)NonPersistantObjectFactory::Instance();

@@ -48,7 +48,7 @@ type" to every admin command.
 The headline items for this pass. Each comes with what should happen; if
 something else happens, that is a report.
 
-### The civil war (new)
+### The civil war
 
 The full rules are in `docs/FACTIONS.md`.
 
@@ -76,10 +76,46 @@ The full rules are in `docs/FACTIONS.md`.
 ### Creatures and the world
 
 - **Lairs:** they should never sit in water. Creatures shouldn't wade into
-  lakes or swamps on their own; one chasing you may follow.
+  lakes or swamps on their own; one chasing you may follow. A destroyed
+  lair comes back after a few minutes, not straight away.
 - **Behaviour:** creatures wander, pack animals help each other, and
   aggressive ones attack on sight.
-- **Corpses:** harvesting a corpse works, as does looting it.
+- **Attack sounds (new):** a creature plays its own attack and you hear it
+  (a womp rat's bite). Tell us any creature that attacks in silence (the
+  krayt dragon is known).
+- **Line of sight (new):** a creature or NPC can't hit you while a hill, a
+  dune or a building's wall is between you; it comes on until it can see
+  you. It may still walk through the building to get to you: walking round
+  buildings is still to come. If one shoots you through a wall, report the
+  building (its name when you target it) and where you and it stood
+  (`/loc`, and the NPC's position from the radar).
+
+### Corpses and loot (new)
+
+- **Looting:** killed creatures and NPCs carry credits and sometimes items:
+  humanoids drop odds and ends, krayt dragons rarer things. Open the corpse
+  and drag an item into your inventory, or use Loot All.
+- **Harvesting:** only a creature with meat, hide or bone offers Harvest,
+  and only once.
+- **A looted corpse** goes away soon after it's empty.
+
+### Camps (new)
+
+- **The basic and improved camps** should look as they did: a fire among
+  the camp's pieces, chairs you can sit in (you sit in the chair, facing
+  the fire), and a control panel by the tent with Status (and Disband for
+  its owner).
+- **The larger camps** (the Ranger kits) have their tents and furniture,
+  but where their fire, chairs and panel stood is our best guess. If you
+  remember them, stand where a piece should be, `/loc`, and post it with a
+  screenshot: that is how the basic camp was put right.
+
+### Entertainers and gatherers
+
+- **A musician hears their own music** while playing, as do listeners.
+- **Sampling** at low concentration sometimes gives nothing; tell us if it
+  feels wrong against how live was. Sampling into a full container fills
+  it to the brim.
 
 ### Combat
 

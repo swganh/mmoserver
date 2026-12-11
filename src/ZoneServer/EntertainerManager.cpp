@@ -921,6 +921,12 @@ void	EntertainerManager::startMusicPerformance(PlayerObject* entertainer,BString
         entertainer->setPerformanceId(performanceStuct->instrumentAudioId);
         gMessageLib->sendPerformanceId(entertainer);
 
+        // The musician listens to themselves, as a dancer watches themselves:
+        // the client plays a performance's music only for its listeners, so
+        // the musician heard nothing (KNOWN_ISSUES #47).
+        entertainer->setEntertainerListenToId(entertainer->getId());
+        gMessageLib->sendListenToId(entertainer);
+
         //performancecounter
         gMessageLib->UpdateEntertainerPerfomanceCounter(entertainer);
         //gMessageLib->sendEntertainerCreo6PartB(this);

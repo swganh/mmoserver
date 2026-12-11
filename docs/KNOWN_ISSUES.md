@@ -159,6 +159,13 @@ height, and droids in rooms wander over theirs (4 m from their post; 6 on
 Tatooine, 4 on Naboo). Furniture the snapshot puts in rooms, and the
 server's own, aren't in yet.
 
+Tested on the VM: an Imperial scout trooper (a garrison post at -1485.6,
+-3639.6) followed the player into the cantina and then stood still while
+the player hid in the alcoves: its leash (64 m) held it at the edge, and the
+player, within its leash and rifle range, still counted as in the fight, so
+it neither came on nor gave up. A creature held at its leash that can't see
+its target now gives up after 8 s and goes home (out by the doors).
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

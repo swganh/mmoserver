@@ -1190,8 +1190,10 @@ void AttackableCreature::_chaseIndoors(CreatureObject* target)
         glm::vec3 position = myWorld + d * (std::min(step, l) / l);
         if (glm::distance(position, getHomePosition()) > _leash())
         {
+            _heldAtLeash(seen);
             return;
         }
+        mHeldAtLeashSince = 0;
         position.y = getHeightAt2DPosition(position.x, position.z, true);
         setDirection(d.x, d.z);
         updatePosition(0, position);
@@ -1248,8 +1250,10 @@ void AttackableCreature::_chaseIndoors(CreatureObject* target)
     position.y = me.y + dy * t;
     if (glm::distance(BuildingCollision::fromBuilding(building, position), getHomePosition()) > _leash())
     {
+        _heldAtLeash(seen);
         return;
     }
+    mHeldAtLeashSince = 0;
     setDirection(d.x, d.z);
     updatePosition(getParentId(), position);
 }
@@ -1510,13 +1514,35 @@ void AttackableCreature::_chase(void)
     // Not past the leash.
     if (glm::distance(position, getHomePosition()) > _leash())
     {
+        _heldAtLeash(seen);
         return;
     }
+    mHeldAtLeashSince = 0;
     if (getParentId() == 0)
     {
         position.y = getHeightAt2DPosition(position.x, position.z, true);
     }
     updatePosition(getParentId(), position);
+}
+
+bool AttackableCreature::_heldAtLeash(bool seen)
+{
+    uint64 now = gWorldManager->GetCurrentGlobalTick();
+    if (seen)
+    {
+        mHeldAtLeashSince = 0;
+        return true;
+    }
+    if (!mHeldAtLeashSince)
+    {
+        mHeldAtLeashSince = now;
+    }
+    else if (now - mHeldAtLeashSince > 8000)
+    {
+        mHeldAtLeashSince = 0;
+        _endFight();
+    }
+    return true;
 }
 
 uint64 AttackableCreature::handleState(uint64 timeOverdue)

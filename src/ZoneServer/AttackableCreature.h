@@ -410,6 +410,11 @@ public:
     // way to `destination`, keeping its length (pathfinding); true while
     // it is going round them.
     bool _steerRound(const glm::vec3& destination);
+    // Held at its leash (no step further without passing it): true. One
+    // that can't see its target there gives up after a while (8 s) and goes
+    // home, rather than standing at the leash's edge for good.
+    bool _heldAtLeash(bool seen);
+    uint64 mHeldAtLeashSince = 0;
     // Chasing a target when either is indoors (pathfinding, indoors): by
     // the building's doorways, cell to cell, and out of or into it.
     void _chaseIndoors(CreatureObject* target);

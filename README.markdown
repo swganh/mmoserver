@@ -100,6 +100,16 @@ they are not downloaded by default:
 The archives come from the [v0.6.0 release][3] and are checked against
 `tools/heightmaps/SHA256SUMS` before they are unpacked into `data/heightmaps`.
 
+### Navigation data (optional) ###
+
+Creatures can't see or shoot through buildings' outer walls when the zone
+servers have the buildings' layouts. These are your own client's files and
+are never in the repository: extract them into `data/navigation` and list
+which layout each building uses, as `data/navigation/README.md` says
+(`tools/client/tre.py` and `tools/client/building_layouts.py`). Without
+them the servers still run; only hills and dunes block sight.
+`build_server.sh` links the folder next to the servers.
+
 ## Running ##
 
 ### 1. Set up the database ###

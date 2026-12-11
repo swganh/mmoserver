@@ -56,8 +56,13 @@ public:
     // Reads the list of layouts from `folder` (navigation/).
     void init(const std::string& folder);
 
-    // Whether a building's outer walls stand between two outdoor points.
-    bool blocksSight(const glm::vec3& from, const glm::vec3& to);
+    // Whether a building's outer walls stand between two outdoor points;
+    // `blocker`, when given, gets the building that does.
+    bool blocksSight(const glm::vec3& from, const glm::vec3& to, uint64_t* blocker = nullptr);
+
+    // The building whose footprint the way on the ground from `from` to
+    // `to` goes through first, or 0 (for the sight log).
+    uint64_t footprintBetween(const glm::vec3& from, const glm::vec3& to);
 
     // A world position in a building's own coordinates (its layout's), as
     // the server places things in the building's cells

@@ -218,7 +218,7 @@ float DistanceToSegment(const glm::vec3& a, const glm::vec3& b, const glm::vec3&
 
 }  // namespace
 
-bool BuildingCollision::blocksSight(const glm::vec3& from, const glm::vec3& to)
+bool BuildingCollision::blocksSight(const glm::vec3& from, const glm::vec3& to, uint64_t* blocker)
 {
     if (mLayouts.empty())
     {
@@ -252,6 +252,10 @@ bool BuildingCollision::blocksSight(const glm::vec3& from, const glm::vec3& to)
         {
             if (common::SegmentHitsTriangle(p, q, t))
             {
+                if (blocker)
+                {
+                    *blocker = id;
+                }
                 return true;
             }
         }
@@ -303,4 +307,29 @@ bool BuildingCollision::wayRound(const glm::vec3& from, const glm::vec3& to, glm
     }
     *next = glm::vec3(way[0].x, from.y, way[0].z);
     return true;
+}
+
+uint64_t BuildingCollision::footprintBetween(const glm::vec3& from, const glm::vec3& to)
+{
+    if (mLayouts.empty())
+    {
+        return 0;
+    }
+    common::GroundPoint a {from.x, from.z};
+    common::GroundPoint b {to.x, to.z};
+    for (uint64 id : *gWorldManager->getStructureList())
+    {
+        Object* building = gWorldManager->getObjectById(id);
+        if (!building || !dynamic_cast<BuildingObject*>(building))
+        {
+            continue;
+        }
+        const Footprint* footprint = _footprint(building);
+        if (footprint && DistanceToSegment(from, to, footprint->centre) <= footprint->radius
+                && common::SegmentEnters(a, b, footprint->block) >= 0.0f)
+        {
+            return id;
+        }
+    }
+    return 0;
 }

@@ -30,6 +30,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Common/LineOfSight.h"
 #include "ZoneServer/BuildingCollision.h"
 #include <algorithm>
+#include <map>
 #include <sstream>
 
 #include <cstdlib>
@@ -1047,7 +1048,30 @@ bool AttackableCreature::_canSee(const CreatureObject* other) const
         return false;
     }
     // A building's outer walls (KNOWN_ISSUES #66, stage 2).
-    return !gBuildingCollision->blocksSight(glm::vec3(eye.x, eye.y, eye.z), glm::vec3(aim.x, aim.y, aim.z));
+    glm::vec3 from(eye.x, eye.y, eye.z);
+    glm::vec3 to(aim.x, aim.y, aim.z);
+    uint64 blocker = 0;
+    bool blocked = gBuildingCollision->blocksSight(from, to, &blocker);
+    // The sight log, while line of sight is tested: a sight line by a
+    // building, at most every 10 s for each creature, so a shot through
+    // a wall can be told from one past it.
+    uint64 near = blocked ? blocker : gBuildingCollision->footprintBetween(from, to);
+    if (near)
+    {
+        static std::map<uint64, uint64> lastLogged;
+        uint64 now = gWorldManager->GetCurrentGlobalTick();
+        uint64& last = lastLogged[getId()];
+        if (now - last >= 10000)
+        {
+            last = now;
+            Object* building = gWorldManager->getObjectById(near);
+            LOG(WARNING) << "Sight: " << getId() << " at " << mPosition.x << ", " << mPosition.z
+                         << (blocked ? " can't see " : " sees ") << other->getId() << " at " << other->mPosition.x
+                         << ", " << other->mPosition.z << (blocked ? ": the walls of " : " across the footprint of ")
+                         << near << " (" << (building ? building->getModelString().getAnsi() : "?") << ")";
+        }
+    }
+    return !blocked;
 }
 
 // The nearest creature or player it can reach now: one already fighting it

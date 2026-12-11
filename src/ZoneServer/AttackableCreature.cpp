@@ -1227,14 +1227,30 @@ void AttackableCreature::_chaseIndoors(CreatureObject* target)
     {
         return;
     }
-    float t = std::min(1.0f, step / length);
-    glm::vec3 position = me + toGoal * t;
-    position.y = me.y + (goal.y - me.y) * t;
+    // Over the room's floor, round its walls and fixtures (to the next
+    // point in sight along the way); straight on without a floor.
+    glm::vec3 toward = goal;
+    glm::vec3 onFloor;
+    if (gBuildingCollision->nextStepInCell(building, a, me, goal, &onFloor))
+    {
+        toward = onFloor;
+    }
+    glm::vec3 d = toward - me;
+    float dy = d.y;
+    d.y = 0;
+    float l = glm::length(d);
+    if (l < 0.01f)
+    {
+        return;
+    }
+    float t = std::min(1.0f, step / l);
+    glm::vec3 position = me + d * t;
+    position.y = me.y + dy * t;
     if (glm::distance(BuildingCollision::fromBuilding(building, position), getHomePosition()) > _leash())
     {
         return;
     }
-    setDirection(toGoal.x, toGoal.z);
+    setDirection(d.x, d.z);
     updatePosition(getParentId(), position);
 }
 

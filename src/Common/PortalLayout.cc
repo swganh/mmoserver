@@ -289,6 +289,12 @@ bool ReadPortalLayout(const std::string& bytes, PortalLayout* layout)
                 {
                     size_t at = part.body + 5;  // portal count, sees the world
                     out.name = String(bytes, &at, part.end);
+                    String(bytes, &at, part.end);  // its appearance
+                    if (at < part.end && bytes[at] != 0)
+                    {
+                        ++at;
+                        out.floor = String(bytes, &at, part.end);
+                    }
                 }
                 else if (part.form && part.tag == "PRTL")
                 {
@@ -325,6 +331,68 @@ bool ReadPortalLayout(const std::string& bytes, PortalLayout* layout)
             }
         }
         layout->cells.push_back(out);
+    }
+    return true;
+}
+
+bool ReadFloor(const std::string& bytes, Floor* floor)
+{
+    floor->triangles.clear();
+    std::vector<Chunk> top = Chunks(bytes, 0, bytes.size());
+    if (top.empty() || !top[0].form || top[0].tag != "FLOR")
+    {
+        return false;
+    }
+    std::vector<Chunk> versions = Chunks(bytes, top[0].body, top[0].end);
+    if (versions.empty() || !versions[0].form)
+    {
+        return false;
+    }
+    std::vector<Chunk> parts = Chunks(bytes, versions[0].body, versions[0].end);
+    const Chunk* vert = Find(parts, "VERT", false);
+    const Chunk* tris = Find(parts, "TRIS", false);
+    if (!vert || !tris)
+    {
+        return false;
+    }
+    // Version 0006 counts its points and triangles first; 0003-0005 don't.
+    bool counted = versions[0].tag == "0006";
+    size_t head = counted ? 4 : 0;
+    if (vert->end - vert->body < head || tris->end - tris->body < head)
+    {
+        return false;
+    }
+    const size_t kTriangleBytes = 60;
+    int32_t vertexCount = counted ? Int(bytes, vert->body) : int32_t((vert->end - vert->body) / 12);
+    if (vertexCount < 0 || vert->body + head + size_t(vertexCount) * 12 > vert->end)
+    {
+        return false;
+    }
+    int32_t triangleCount = counted ? Int(bytes, tris->body) : int32_t((tris->end - tris->body) / kTriangleBytes);
+    for (int32_t k = 0; k < triangleCount; ++k)
+    {
+        size_t at = tris->body + head + size_t(k) * kTriangleBytes;
+        if (at + kTriangleBytes > tris->end)
+        {
+            break;
+        }
+        LayoutPoint p[3];
+        bool ok = true;
+        for (int c = 0; c < 3; ++c)
+        {
+            int32_t index = Int(bytes, at + size_t(c) * 4);
+            if (index < 0 || index >= vertexCount)
+            {
+                ok = false;
+                break;
+            }
+            size_t v = vert->body + head + size_t(index) * 12;
+            p[c] = LayoutPoint{Float(bytes, v), Float(bytes, v + 4), Float(bytes, v + 8)};
+        }
+        if (ok)
+        {
+            floor->triangles.push_back(LayoutTriangle{p[0], p[1], p[2]});
+        }
     }
     return true;
 }

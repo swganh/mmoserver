@@ -83,6 +83,7 @@ struct LayoutLink
 struct LayoutCell
 {
     std::string name;
+    std::string floor;  // its floor (a .flr under appearance/collision/), or empty
     std::vector<LayoutTriangle> collision;
     std::vector<LayoutLink> links;
 };
@@ -101,6 +102,19 @@ struct PortalLayout
 
 // Reads a .pob's bytes. False if they aren't a portal layout.
 bool ReadPortalLayout(const std::string& bytes, PortalLayout* layout);
+
+// A cell's floor (a .flr): the ground it can be walked on, as triangles in
+// the building's coordinates. FORM FLOR / FORM 0006 / VERT (a count, then
+// x, y, z floats) and TRIS (a count, then 60 bytes a triangle, its three
+// corners' indices first); then BTRE, BEDG and PGRF, not read. Versions
+// 0003-0005 are the same without the counts.
+struct Floor
+{
+    std::vector<LayoutTriangle> triangles;
+};
+
+// Reads a .flr's bytes. False if they aren't a floor.
+bool ReadFloor(const std::string& bytes, Floor* floor);
 
 // Whether the segment from p to q passes through the triangle (Moller and
 // Trumbore's test, either face).

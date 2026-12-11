@@ -40,11 +40,12 @@ class NPCObject;
 // City droids wander (ambient life): R2 to R5 astromechs, power, repair, bug
 // and mouse droids that are filler NPCs (persistent_npcs, family 2) stroll
 // about near where they stand, a short walk at a time with a pause between,
-// round the walls in the way (BuildingCollision::nextStep). Only while a
-// player is near enough to see it, and outdoors (one indoors waits for the
-// rooms' own walls to be known).
+// round the walls in the way (BuildingCollision::nextStep); one indoors
+// over its room's floor, round the room's walls and fixtures, nearer its
+// post. Only while a player is near enough to see it.
 //
-// RECONSTRUCTED: which droids, how far (8 m from their post), how fast
+// RECONSTRUCTED: which droids, how far (8 m from their post, 4 m in a
+// room), how fast
 // (1 m/s) and how long they pause (4-12 s) are chosen to look like live's
 // city droids as players remember them, not from a source.
 class WanderManager

@@ -40,6 +40,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 namespace {
 const float kRadius = 8.0f;        // how far from its post it goes
+const float kRadiusIndoors = 4.0f; // in a room
 const float kSpeed = 1.0f;         // metres a second
 const uint64 kPauseMin = 4000;     // ms
 const uint64 kPauseSpread = 8000;  // ms, added at random
@@ -98,11 +99,12 @@ void WanderManager::process(uint64 now)
         }
         Wanderer& w = it->second;
         ++it;
-        // Outdoors only for now, and only with someone to see it.
-        if (npc->getParentId() != 0 || npc->getRegisteredWatchers()->empty())
+        // Only with someone to see it.
+        if (npc->getRegisteredWatchers()->empty())
         {
             continue;
         }
+        bool indoors = npc->getParentId() != 0;
         if (!w.moving)
         {
             if (now < w.nextMove)
@@ -111,14 +113,28 @@ void WanderManager::process(uint64 now)
             }
             // Somewhere near its post.
             float angle = float(gRandom->getRand() % 3600) * 3.14159265f / 1800.0f;
-            float distance = kRadius * float(gRandom->getRand() % 1000) / 1000.0f;
+            float distance = (indoors ? kRadiusIndoors : kRadius) * float(gRandom->getRand() % 1000) / 1000.0f;
             w.target = w.home + glm::vec3(std::sin(angle) * distance, 0.0f, std::cos(angle) * distance);
             w.moving = true;
         }
-        // A step toward it (round the walls in the way), at a droid's pace.
+        // A step toward it (round the walls in the way; indoors, over its
+        // room's floor), at a droid's pace.
         glm::vec3 toward = w.target;
         glm::vec3 corner;
-        if (gBuildingCollision->nextStep(npc->mPosition, w.target, &corner))
+        if (indoors)
+        {
+            Object* building = const_cast<Object*>(npc->getRootParent());
+            int cell = BuildingCollision::cellIndex(building, npc->getParentId());
+            if (!gBuildingCollision->nextStepInCell(building, cell, npc->mPosition, w.target, &corner))
+            {
+                // No floor, or no way there: it stays put a while.
+                w.moving = false;
+                w.nextMove = now + kPauseMin + gRandom->getRand() % kPauseSpread;
+                continue;
+            }
+            toward = corner;
+        }
+        else if (gBuildingCollision->nextStep(npc->mPosition, w.target, &corner))
         {
             toward = corner;
         }
@@ -132,11 +148,16 @@ void WanderManager::process(uint64 now)
             w.nextMove = now + kPauseMin + gRandom->getRand() % kPauseSpread;
             continue;
         }
-        glm::vec3 position = npc->mPosition + d * (std::min(kSpeed, length) / length);
-        if (Heightmap::isHeightmapCacheAvaliable())
+        float t = std::min(kSpeed, length) / length;
+        glm::vec3 position = npc->mPosition + d * t;
+        if (indoors)
+        {
+            position.y = npc->mPosition.y + (toward.y - npc->mPosition.y) * t;  // the floor's height
+        }
+        else if (Heightmap::isHeightmapCacheAvaliable())
         {
             position.y = gHeightmap->getCachedHeight(position.x, position.z);
         }
-        npc->updatePosition(0, position);
+        npc->updatePosition(npc->getParentId(), position);
     }
 }

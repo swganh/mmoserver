@@ -145,6 +145,20 @@ a player is near (`WanderManager`; RECONSTRUCTED choices). Outdoors only for
 now: one indoors waits for the rooms' own walls. Tatooine has 16 R4s, 20 R3s,
 28 R2s, 30 R5s and 20 power droids among them.
 
+Furniture and rooms' walls (Dec 2026, to test). A room's walls and fixtures
+are its floor's edges: each cell names its floor (a .flr, after its
+appearance in the cell's DATA), whose triangles are the ground that can be
+walked (cut round the bar, the booths and the like). `common::ReadFloor`
+reads all four versions (0003-0005 without counts; all 4696 floors in the
+Publish 14 client); `common::FloorMap` draws a floor onto a half-metre grid
+once (open where a triangle lies under a cell's middle, with its height:
+the Bestine cantina's main room is 93 x 67 cells, 3979 open) and finds the
+next point over it. A creature in a room now walks over its floor to the
+next doorway or to its target, round the walls and fixtures, at the floor's
+height, and droids in rooms wander over theirs (4 m from their post; 6 on
+Tatooine, 4 on Naboo). Furniture the snapshot puts in rooms, and the
+server's own, aren't in yet.
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

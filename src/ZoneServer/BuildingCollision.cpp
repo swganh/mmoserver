@@ -55,6 +55,7 @@ void BuildingCollision::init(const std::string& folder, const std::string& plane
     mLayouts.clear();
     mOutsides.clear();
     mLayoutFiles.clear();
+    mFloors.clear();
     mFootprints.clear();
     mPlaced.clear();
     _loadScenery(folder + "scenery_" + planet + ".txt");
@@ -852,4 +853,44 @@ bool BuildingCollision::seesBetween(const Object* building, int a, const glm::ve
         }
     }
     return false;
+}
+
+bool BuildingCollision::nextStepInCell(const Object* building, int cell, const glm::vec3& from, const glm::vec3& to,
+                                       glm::vec3* next)
+{
+    const common::PortalLayout* layout = layoutOf(building);
+    if (!layout || cell < 1 || size_t(cell) >= layout->cells.size() || layout->cells[size_t(cell)].floor.empty())
+    {
+        return false;
+    }
+    const std::string& name = layout->cells[size_t(cell)].floor;
+    auto cached = mFloors.find(name);
+    if (cached == mFloors.end())
+    {
+        std::shared_ptr<common::FloorMap> map;
+        std::ifstream in(mFolder + name, std::ios::binary);
+        std::stringstream bytes;
+        bytes << in.rdbuf();
+        common::Floor floor;
+        if (common::ReadFloor(bytes.str(), &floor) && !floor.triangles.empty())
+        {
+            map = std::make_shared<common::FloorMap>(floor);
+        }
+        else
+        {
+            LOG(WARNING) << "Buildings: no floor " << mFolder << name;
+        }
+        cached = mFloors.insert(std::make_pair(name, map)).first;
+    }
+    if (!cached->second)
+    {
+        return false;
+    }
+    common::LayoutPoint out {0, 0, 0};
+    if (!cached->second->nextStep(common::LayoutPoint{from.x, from.y, from.z}, common::LayoutPoint{to.x, to.y, to.z}, &out))
+    {
+        return false;
+    }
+    *next = glm::vec3(out.x, out.y, out.z);
+    return true;
 }

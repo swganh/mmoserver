@@ -36,6 +36,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include <glm/glm.hpp>
 
+#include "Common/FloorMap.h"
 #include "Common/Footprint.h"
 #include "Common/PortalLayout.h"
 
@@ -110,6 +111,12 @@ public:
     // doorway between the two (cell 0 being outdoors).
     bool seesBetween(const Object* building, int a, const glm::vec3& pa, int b, const glm::vec3& pb);
 
+    // Walking inside a cell (pathfinding, indoors): the next point from
+    // `from` toward `to` (both in the building's coordinates) over the
+    // cell's floor, round its walls and fixtures, at the floor's height;
+    // false without a floor for the cell or a way over it.
+    bool nextStepInCell(const Object* building, int cell, const glm::vec3& from, const glm::vec3& to, glm::vec3* next);
+
 private:
     struct Outside
     {
@@ -179,6 +186,7 @@ private:
     std::map<std::string, std::string> mLayouts;                 // template -> .pob
     std::map<std::string, std::shared_ptr<Outside>> mOutsides;   // .pob -> walls (null: none)
     std::map<std::string, std::shared_ptr<common::PortalLayout>> mLayoutFiles;  // .pob -> layout (null: none)
+    std::map<std::string, std::shared_ptr<common::FloorMap>> mFloors;          // .flr -> floor map (null: none)
     std::map<uint64_t, std::shared_ptr<Footprint>> mFootprints; // building -> footprint (null: none)
     std::map<uint64_t, std::shared_ptr<Placed>> mPlaced;         // building -> walls in the world (null: none)
     std::vector<Piece> mPieces;

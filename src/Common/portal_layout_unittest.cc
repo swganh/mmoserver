@@ -83,7 +83,8 @@ std::string Ints(std::initializer_list<int32_t> is)
 std::string CellData(const std::string& name)
 {
     return Chunk("DATA", Ints({1}) + std::string(1, '\0') + name + std::string(1, '\0') + "appearance/mesh/x.msh"
-                             + std::string(1, '\0') + std::string(1, '\0'));
+                             + std::string(1, '\0') + std::string(1, '\x01') + "appearance/collision/" + name
+                             + ".flr" + std::string(1, '\0'));
 }
 
 // A layout of two cells: r0, the outside, with one wall (a 10 x 10 square
@@ -123,6 +124,25 @@ TEST(PortalLayoutTest, ReadsCellsAndTheirCollision) {
     EXPECT_EQ("r1", layout.cells[1].name);
     EXPECT_EQ(12u, layout.cells[1].collision.size());  // a box: six faces
     EXPECT_FLOAT_EQ(5.0f, layout.cells[0].collision[0].a.z);
+    EXPECT_EQ("appearance/collision/r1.flr", layout.cells[1].floor);
+}
+
+TEST(PortalLayoutTest, ReadsAFloor) {
+    // Two triangles making a 4 x 4 square floor; a triangle's 60 bytes: its
+    // corners, then the rest (not read).
+    std::string tris = Ints({2});
+    for (auto corners : {std::vector<int32_t>{0, 1, 2}, std::vector<int32_t>{0, 2, 3}})
+    {
+        tris += Ints({corners[0], corners[1], corners[2]}) + std::string(48, '\0');
+    }
+    std::string flr = Form("FLOR", Form("0006", Chunk("VERT", Ints({4}) + Floats({0, 0, 0,  4, 0, 0,  4, 0, 4,  0, 0, 4}))
+                                                + Chunk("TRIS", tris)));
+    common::Floor floor;
+    ASSERT_TRUE(common::ReadFloor(flr, &floor));
+    ASSERT_EQ(2u, floor.triangles.size());
+    EXPECT_FLOAT_EQ(4.0f, floor.triangles[0].b.x);
+    EXPECT_FLOAT_EQ(4.0f, floor.triangles[1].c.z);
+    EXPECT_FALSE(common::ReadFloor("not a floor", &floor));
 }
 
 TEST(PortalLayoutTest, ReadsTheDoorways) {

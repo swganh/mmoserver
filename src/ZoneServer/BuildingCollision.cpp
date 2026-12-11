@@ -1,0 +1,191 @@
+/*
+---------------------------------------------------------------------------------------
+This source file is part of SWG:ANH (Star Wars Galaxies - A New Hope - Server Emulator)
+
+For more information, visit http://www.swganh.com
+
+Copyright (c) 2006 - 2010 The SWG:ANH Team
+---------------------------------------------------------------------------------------
+Use of this source code is governed by the GPL v3 license that can be found
+in the COPYING file or at http://www.gnu.org/licenses/gpl-3.0.html
+
+This library is free software; you can redistribute it and/or
+modify it under the terms of the GNU Lesser General Public
+License as published by the Free Software Foundation; either
+version 2.1 of the License, or (at your option) any later version.
+
+This library is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+Lesser General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public
+License along with this library; if not, write to the Free Software
+Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+---------------------------------------------------------------------------------------
+*/
+
+#include "ZoneServer/BuildingCollision.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <sstream>
+
+#include <glm/gtx/transform2.hpp>
+
+#include "Utils/logger.h"
+
+#include "ZoneServer/BuildingObject.h"
+#include "ZoneServer/WorldManager.h"
+
+BuildingCollision* BuildingCollision::Instance()
+{
+    static BuildingCollision instance;
+    return &instance;
+}
+
+void BuildingCollision::init(const std::string& folder)
+{
+    mFolder = folder;
+    mLayouts.clear();
+    mOutsides.clear();
+    std::ifstream in(folder + "building_layouts.txt");
+    if (!in.good())
+    {
+        LOG(WARNING) << "Buildings: no " << folder << "building_layouts.txt (tools/client/building_layouts.py): "
+                     << "buildings don't block line of sight";
+        return;
+    }
+    std::string line;
+    while (std::getline(in, line))
+    {
+        if (line.empty() || line[0] == '#')
+        {
+            continue;
+        }
+        size_t tab = line.find('\t');
+        if (tab == std::string::npos)
+        {
+            continue;
+        }
+        std::string layout = line.substr(tab + 1);
+        if (!layout.empty() && layout.back() == '\r')
+        {
+            layout.pop_back();
+        }
+        mLayouts[line.substr(0, tab)] = layout;
+    }
+    LOG(WARNING) << "Buildings: " << mLayouts.size() << " building templates with a layout, from "
+                 << folder << "building_layouts.txt";
+}
+
+const BuildingCollision::Outside* BuildingCollision::_outside(const std::string& model)
+{
+    auto layout = mLayouts.find(model);
+    if (layout == mLayouts.end())
+    {
+        return nullptr;
+    }
+    auto cached = mOutsides.find(layout->second);
+    if (cached != mOutsides.end())
+    {
+        return cached->second.get();
+    }
+    std::shared_ptr<Outside> outside;
+    std::ifstream in(mFolder + layout->second, std::ios::binary);
+    std::stringstream bytes;
+    bytes << in.rdbuf();
+    common::PortalLayout pob;
+    if (!in.good() && bytes.str().empty())
+    {
+        LOG(WARNING) << "Buildings: " << mFolder << layout->second << " (for " << model << ") is missing";
+    }
+    else if (!common::ReadPortalLayout(bytes.str(), &pob))
+    {
+        LOG(WARNING) << "Buildings: " << mFolder << layout->second << " is not a portal layout";
+    }
+    else if (!pob.cells.empty() && !pob.cells[0].collision.empty())
+    {
+        outside = std::make_shared<Outside>();
+        outside->walls = pob.cells[0].collision;
+        outside->lo = glm::vec3(1e9f);
+        outside->hi = glm::vec3(-1e9f);
+        float radius = 0.0f;
+        for (const common::LayoutTriangle& t : outside->walls)
+        {
+            for (const common::LayoutPoint* p : {&t.a, &t.b, &t.c})
+            {
+                outside->lo = glm::min(outside->lo, glm::vec3(p->x, p->y, p->z));
+                outside->hi = glm::max(outside->hi, glm::vec3(p->x, p->y, p->z));
+                radius = std::max(radius, std::sqrt(p->x * p->x + p->z * p->z));
+            }
+        }
+        outside->radius = radius;
+    }
+    mOutsides[layout->second] = outside;
+    return outside.get();
+}
+
+glm::vec3 BuildingCollision::toBuilding(const Object* building, const glm::vec3& world)
+{
+    glm::vec3 d = world - building->mPosition;
+    float length = std::sqrt(d.x * d.x + d.z * d.z);
+    float phi = std::atan2(d.x, d.z) + glm::angle(building->mDirection) - 3.14159265f;
+    return glm::vec3(std::sin(phi) * length, d.y, std::cos(phi) * length);
+}
+
+namespace {
+
+// The shortest distance on the ground from c to the segment from a to b.
+float DistanceToSegment(const glm::vec3& a, const glm::vec3& b, const glm::vec3& c)
+{
+    glm::vec2 ab(b.x - a.x, b.z - a.z);
+    glm::vec2 ac(c.x - a.x, c.z - a.z);
+    float lengthSquared = glm::dot(ab, ab);
+    float t = lengthSquared > 0.0f ? glm::clamp(glm::dot(ac, ab) / lengthSquared, 0.0f, 1.0f) : 0.0f;
+    return glm::length(ac - ab * t);
+}
+
+}  // namespace
+
+bool BuildingCollision::blocksSight(const glm::vec3& from, const glm::vec3& to)
+{
+    if (mLayouts.empty())
+    {
+        return false;
+    }
+    ObjectIDList* structures = gWorldManager->getStructureList();
+    for (uint64 id : *structures)
+    {
+        BuildingObject* building = dynamic_cast<BuildingObject*>(gWorldManager->getObjectById(id));
+        if (!building)
+        {
+            continue;
+        }
+        const Outside* outside = _outside(building->getModelString().getAnsi());
+        if (!outside || DistanceToSegment(from, to, building->mPosition) > outside->radius)
+        {
+            continue;
+        }
+        glm::vec3 a = toBuilding(building, from);
+        glm::vec3 b = toBuilding(building, to);
+        // Both ends past the same side of its walls' box: it can't be between.
+        if ((a.x < outside->lo.x && b.x < outside->lo.x) || (a.x > outside->hi.x && b.x > outside->hi.x)
+                || (a.y < outside->lo.y && b.y < outside->lo.y) || (a.y > outside->hi.y && b.y > outside->hi.y)
+                || (a.z < outside->lo.z && b.z < outside->lo.z) || (a.z > outside->hi.z && b.z > outside->hi.z))
+        {
+            continue;
+        }
+        common::LayoutPoint p {a.x, a.y, a.z};
+        common::LayoutPoint q {b.x, b.y, b.z};
+        for (const common::LayoutTriangle& t : outside->walls)
+        {
+            if (common::SegmentHitsTriangle(p, q, t))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}

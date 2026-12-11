@@ -28,6 +28,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "ZoneServer/AttackableCreature.h"
 #include "ZoneServer/Faction.h"
 #include "Common/LineOfSight.h"
+#include "ZoneServer/BuildingCollision.h"
 #include <algorithm>
 #include <sstream>
 
@@ -1023,10 +1024,10 @@ bool AttackableCreature::_inReach(CreatureObject* other) const
            && _canSee(other);
 }
 
-// Line of sight over the open ground, from the heightmap (KNOWN_ISSUES #66):
-// a hill or ridge between them hides the other. Both must be outdoors;
-// inside buildings, and against buildings, nothing is known yet (the
-// client's collision data), so it sees. Eyes and the aim point are a
+// Line of sight outdoors (KNOWN_ISSUES #66): a hill or ridge between them
+// (the heightmap), or a building's outer walls (BuildingCollision), hides
+// the other. Both must be outdoors; inside buildings nothing is known yet,
+// so it sees. Eyes and the aim point are a
 // little above the ground at each end.
 bool AttackableCreature::_canSee(const CreatureObject* other) const
 {
@@ -1039,9 +1040,12 @@ bool AttackableCreature::_canSee(const CreatureObject* other) const
     const float kAimHeight = 1.0f;
     common::SightPoint eye {mPosition.x, mPosition.y + kEyeHeight, mPosition.z};
     common::SightPoint aim {other->mPosition.x, other->mPosition.y + kAimHeight, other->mPosition.z};
-    return !common::TerrainHides(eye, aim, [](float x, float z) {
-        return gHeightmap->getCachedHeight(x, z);
-    });
+    if (common::TerrainHides(eye, aim, [](float x, float z) { return gHeightmap->getCachedHeight(x, z); }))
+    {
+        return false;
+    }
+    // A building's outer walls (KNOWN_ISSUES #66, stage 2).
+    return !gBuildingCollision->blocksSight(glm::vec3(eye.x, eye.y, eye.z), glm::vec3(aim.x, aim.y, aim.z));
 }
 
 // The nearest creature or player it can reach now: one already fighting it

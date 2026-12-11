@@ -182,6 +182,11 @@ cp -r "$basedir/data/script" "$bin_dir/script"
 if [[ -d $basedir/data/heightmaps ]]; then
     ln -sfn "$basedir/data/heightmaps" "$bin_dir/heightmaps"
 fi
+# So is the navigation data (the client's building layouts, from your own
+# client: data/navigation/README.md).
+if [[ -d $basedir/data/navigation ]]; then
+    ln -sfn "$basedir/data/navigation" "$bin_dir/navigation"
+fi
 
 echo
 echo "Build complete: $bin_dir"

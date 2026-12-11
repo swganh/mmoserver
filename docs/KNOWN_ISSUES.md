@@ -13,7 +13,7 @@ with a client), or **fixed**.
 
 ## Connection and stability
 
-### 66. NPCs attack through walls (no line of sight) — terrain done, to test; buildings open
+### 66. NPCs attack through walls (no line of sight) — terrain and buildings' outer walls done, to test; indoors open
 
 Seen Dec 2026 at Bestine: a garrison dark trooper shot a player through a
 building. The server knows no walls: a creature attacks whoever is within
@@ -29,6 +29,23 @@ A hidden target is chased until it is seen, as near as 1.5 m. Inside
 buildings, and against buildings, it still sees everything. To test: a
 creature on the far side of a ridge or dune doesn't hit a player until it
 comes over it.
+
+Stage 2, the buildings' outer walls (Dec 2026, to test): a building's
+object template names its portal layout (.pob), and a layout's first cell
+(r0) is the outside, with a collision mesh of its walls and roof (210 of the
+269 layouts in a Publish 14 client have one; the rest are caves, dungeons
+and ships). `tools/client/building_layouts.py` writes which layout each
+template uses to `data/navigation/building_layouts.txt`; the zone reads it
+at start (`BuildingCollision`), loads a layout's walls the first time a
+building of it is near a sight line, and a line through them is blocked.
+`common::ReadPortalLayout` reads the layouts (tested on all 269). A
+building's walls are put in the world as the server puts things in its
+cells (the inverse of `Object::getWorldPosition`), so if a building's walls
+turn out turned or mirrored in game, its cells' positions are wrong in the
+same way and want the same fix. To test: a creature with a building between
+it and the player doesn't attack until it comes round it. Still open: sight
+inside and into buildings (the cells' walls), and creatures walking round
+buildings, not through them (pathfinding).
 
 ### 65. The mission browser's X doesn't close it — open, client side
 

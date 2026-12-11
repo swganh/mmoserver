@@ -97,6 +97,19 @@ public:
     // straight way is clear, or there is no way round within the grid.
     bool nextStep(const glm::vec3& from, const glm::vec3& to, glm::vec3* next);
 
+    // Indoors (pathfinding, indoors). A building's portal layout (its cells,
+    // their doorways), or null; its cells are its CellObjects in the order
+    // of their ids, as the client's snapshot numbers them (cell k is the
+    // building's k-th, 1 up; 0 is outdoors).
+    const common::PortalLayout* layoutOf(const Object* building);
+    static int cellIndex(Object* building, uint64_t cellId);
+    static uint64_t cellId(Object* building, int index);
+
+    // Whether a line between two points in a building (its coordinates),
+    // in cells a and b, can be seen along: in the same cell, or through a
+    // doorway between the two (cell 0 being outdoors).
+    bool seesBetween(const Object* building, int a, const glm::vec3& pa, int b, const glm::vec3& pb);
+
 private:
     struct Outside
     {
@@ -162,6 +175,7 @@ private:
     std::string mFolder;
     std::map<std::string, std::string> mLayouts;                 // template -> .pob
     std::map<std::string, std::shared_ptr<Outside>> mOutsides;   // .pob -> walls (null: none)
+    std::map<std::string, std::shared_ptr<common::PortalLayout>> mLayoutFiles;  // .pob -> layout (null: none)
     std::map<uint64_t, std::shared_ptr<Footprint>> mFootprints; // building -> footprint (null: none)
     std::map<uint64_t, std::shared_ptr<Placed>> mPlaced;         // building -> walls in the world (null: none)
     std::vector<Piece> mPieces;

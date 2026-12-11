@@ -410,6 +410,12 @@ public:
     // way to `destination`, keeping its length (pathfinding); true while
     // it is going round them.
     bool _steerRound(const glm::vec3& destination);
+    // Chasing a target when either is indoors (pathfinding, indoors): by
+    // the building's doorways, cell to cell, and out of or into it.
+    void _chaseIndoors(CreatureObject* target);
+    // Out of the building it is in, by its doorways to the nearest door,
+    // toward `destination` (world); false if it can't be.
+    bool _stepOutside(const glm::vec3& destination);
     bool mDetouring = false;
     int32 mDetourSteps = 0;
     // The chase's last way round (pathfinding), kept a while so it isn't

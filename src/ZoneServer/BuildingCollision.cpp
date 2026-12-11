@@ -39,6 +39,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Utils/logger.h"
 
 #include "ZoneServer/BuildingObject.h"
+#include "ZoneServer/CellObject.h"
 #include "ZoneServer/Object.h"
 #include "ZoneServer/WorldManager.h"
 
@@ -53,6 +54,7 @@ void BuildingCollision::init(const std::string& folder, const std::string& plane
     mFolder = folder;
     mLayouts.clear();
     mOutsides.clear();
+    mLayoutFiles.clear();
     mFootprints.clear();
     mPlaced.clear();
     _loadScenery(folder + "scenery_" + planet + ".txt");
@@ -746,4 +748,98 @@ bool BuildingCollision::nextStep(const glm::vec3& from, const glm::vec3& to, glm
     }
     *next = glm::vec3(grid.centreX(target.first), from.y, grid.centreZ(target.second));
     return true;
+}
+
+const common::PortalLayout* BuildingCollision::layoutOf(const Object* building)
+{
+    const BuildingObject* asBuilding = dynamic_cast<const BuildingObject*>(building);
+    if (!asBuilding)
+    {
+        return nullptr;
+    }
+    auto layout = mLayouts.find(const_cast<BuildingObject*>(asBuilding)->getModelString().getAnsi());
+    if (layout == mLayouts.end())
+    {
+        return nullptr;
+    }
+    auto cached = mLayoutFiles.find(layout->second);
+    if (cached != mLayoutFiles.end())
+    {
+        return cached->second.get();
+    }
+    std::shared_ptr<common::PortalLayout> pob = std::make_shared<common::PortalLayout>();
+    std::ifstream in(mFolder + layout->second, std::ios::binary);
+    std::stringstream bytes;
+    bytes << in.rdbuf();
+    if (!common::ReadPortalLayout(bytes.str(), pob.get()))
+    {
+        pob.reset();
+    }
+    mLayoutFiles[layout->second] = pob;
+    return pob.get();
+}
+
+namespace {
+std::vector<uint64_t> SortedCells(Object* building)
+{
+    std::vector<uint64_t> ids;
+    if (BuildingObject* asBuilding = dynamic_cast<BuildingObject*>(building))
+    {
+        for (CellObject* cell : *asBuilding->getCellList())
+        {
+            if (cell)
+            {
+                ids.push_back(cell->getId());
+            }
+        }
+    }
+    std::sort(ids.begin(), ids.end());
+    return ids;
+}
+}  // namespace
+
+int BuildingCollision::cellIndex(Object* building, uint64_t cellId)
+{
+    std::vector<uint64_t> ids = SortedCells(building);
+    auto at = std::find(ids.begin(), ids.end(), cellId);
+    return at == ids.end() ? -1 : int(at - ids.begin()) + 1;
+}
+
+uint64_t BuildingCollision::cellId(Object* building, int index)
+{
+    std::vector<uint64_t> ids = SortedCells(building);
+    return (index >= 1 && size_t(index) <= ids.size()) ? ids[size_t(index) - 1] : 0;
+}
+
+bool BuildingCollision::seesBetween(const Object* building, int a, const glm::vec3& pa, int b, const glm::vec3& pb)
+{
+    if (a == b)
+    {
+        return true;
+    }
+    const common::PortalLayout* layout = layoutOf(building);
+    if (!layout || a < 0 || size_t(a) >= layout->cells.size())
+    {
+        return false;
+    }
+    common::LayoutPoint p {pa.x, pa.y, pa.z};
+    common::LayoutPoint q {pb.x, pb.y, pb.z};
+    for (const common::LayoutLink& link : layout->cells[size_t(a)].links)
+    {
+        if (link.cell != b || !link.passable || link.portal < 0 || size_t(link.portal) >= layout->portals.size())
+        {
+            continue;
+        }
+        // Through the doorway's outline (a fan of triangles from its first
+        // point).
+        const std::vector<common::LayoutPoint>& outline = layout->portals[size_t(link.portal)].outline;
+        for (size_t k = 2; k < outline.size(); ++k)
+        {
+            if (common::SegmentHitsTriangle(p, q, common::LayoutTriangle{outline[0], outline[k - 1], outline[k]}))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
 }

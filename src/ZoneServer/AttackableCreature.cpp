@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "ZoneServer/Faction.h"
 #include "Common/LineOfSight.h"
 #include "ZoneServer/BuildingCollision.h"
+#include "Common/CellRoute.h"
 #include <algorithm>
 #include <map>
 #include <sstream>
@@ -894,7 +895,7 @@ bool AttackableCreature::_withinLeash(CreatureObject* target) const
         }
         return glm::distance(getWorldPosition(), target->getWorldPosition()) <= _leash() + getWeaponMaxRange();
     }
-    return glm::distance(getHomePosition(), target->mPosition) <= _leash() + getWeaponMaxRange();
+    return glm::distance(getHomePosition(), target->getWorldPosition()) <= _leash() + getWeaponMaxRange();
 }
 
 void AttackableCreature::_startFight(uint64 targetId, bool callPack)
@@ -992,6 +993,11 @@ void AttackableCreature::_endFight(void)
 
 void AttackableCreature::_walkTo(const glm::vec3& destination, float speed, uint64 periodMs)
 {
+    // Home is outdoors: one indoors steps out first, by its doorways.
+    if (getParentId() != 0 && !mFixedInPlace)
+    {
+        _stepOutside(destination);
+    }
     float distance = glm::distance(mPosition, destination);
     int32 steps = static_cast<int32>(distance / (speed * periodMs / 1000.0f));
     if (steps <= 0)
@@ -1047,6 +1053,191 @@ bool AttackableCreature::_steerRound(const glm::vec3& destination)
     return round;
 }
 
+namespace {
+glm::vec3 Vec(const common::LayoutPoint& p) { return glm::vec3(p.x, p.y, p.z); }
+common::LayoutPoint Point(const glm::vec3& v) { return common::LayoutPoint{v.x, v.y, v.z}; }
+}  // namespace
+
+bool AttackableCreature::_stepOutside(const glm::vec3& destination)
+{
+    Object* building = const_cast<Object*>(getRootParent());
+    const common::PortalLayout* layout = gBuildingCollision->layoutOf(building);
+    int cell = BuildingCollision::cellIndex(building, getParentId());
+    if (!layout || cell < 0)
+    {
+        return false;
+    }
+    // Door to door to the outside, along the shortest way toward the
+    // destination: it is put just outside the last door.
+    glm::vec3 at = mPosition;
+    glm::vec3 outside = BuildingCollision::toBuilding(building, destination);
+    for (int hops = 0; hops < 32 && cell != 0; ++hops)
+    {
+        int portal = -1, next = -1;
+        if (!common::FirstDoor(*layout, cell, Point(at), 0, Point(outside), &portal, &next))
+        {
+            return false;
+        }
+        glm::vec3 door = Vec(common::DoorPoint(layout->portals[size_t(portal)]));
+        glm::vec3 across = door - at;
+        across.y = 0;
+        float length = glm::length(across);
+        at = length > 0.01f ? door + across * (0.75f / length) : door;
+        at.y = door.y;
+        cell = next;
+    }
+    if (cell != 0)
+    {
+        return false;
+    }
+    glm::vec3 world = BuildingCollision::fromBuilding(building, at);
+    if (Heightmap::isHeightmapCacheAvaliable())
+    {
+        world.y = getHeightAt2DPosition(world.x, world.z, true);
+    }
+    updatePosition(0, world);
+    return true;
+}
+
+void AttackableCreature::_chaseIndoors(CreatureObject* target)
+{
+    float reach = getWeaponMaxRange();
+    glm::vec3 myWorld = getWorldPosition();
+    glm::vec3 hisWorld = target->getWorldPosition();
+    float distance = glm::length(glm::vec2(hisWorld.x - myWorld.x, hisWorld.z - myWorld.z));
+    bool seen = _canSee(target);
+    bool meIn = getParentId() != 0;
+    bool heIn = target->getParentId() != 0;
+    Object* mine = const_cast<Object*>(getRootParent());
+    Object* his = const_cast<Object*>(target->getRootParent());
+    // The building it goes through: the target's, or, if each is in a
+    // different one, its own (out first).
+    Object* building = heIn ? his : mine;
+    if (meIn && heIn && mine != his)
+    {
+        building = mine;
+    }
+    bool inIt = meIn && mine == building;
+    bool heInIt = heIn && his == building;
+    glm::vec3 me = inIt ? mPosition : BuildingCollision::toBuilding(building, myWorld);
+    glm::vec3 him = heInIt ? target->mPosition : BuildingCollision::toBuilding(building, hisWorld);
+
+    // Face the target, in its own frame (the building's indoors, the
+    // world's out).
+    glm::vec3 face = inIt ? him - me : hisWorld - myWorld;
+    if (std::abs(face.x) + std::abs(face.z) > 0.01f)
+    {
+        setDirection(face.x, face.z);
+    }
+    if (distance <= reach * 0.9f && seen)
+    {
+        return;
+    }
+    const common::PortalLayout* layout = gBuildingCollision->layoutOf(building);
+    int a = inIt ? BuildingCollision::cellIndex(building, getParentId()) : 0;
+    int b = heInIt ? BuildingCollision::cellIndex(building, target->getParentId()) : 0;
+    if (!layout || a < 0 || b < 0)
+    {
+        return;  // no way known: it stays where it is
+    }
+    float speed = getStalkerSpeed() > 0 ? getStalkerSpeed() : kChaseSpeed;
+    float step = speed * activeDefaultPeriodTime / 1000.0f;
+    int portal = -1, next = -1;
+    bool door = common::FirstDoor(*layout, a, Point(me), b, Point(him), &portal, &next);
+    glm::vec3 goal = door ? Vec(common::DoorPoint(layout->portals[size_t(portal)])) : him;
+    glm::vec3 toGoal = goal - me;
+    toGoal.y = 0;
+    float length = glm::length(toGoal);
+    if (!door)
+    {
+        // In the same cell: up to it, a little short of the weapon's reach.
+        float stopAt = seen ? reach * 0.75f : 1.0f;
+        step = std::min(step, length - stopAt);
+        if (step <= 0.0f || length < 0.01f)
+        {
+            return;
+        }
+    }
+    if (!inIt)
+    {
+        // Outdoors, to the door, round the walls in the way.
+        glm::vec3 goalWorld = BuildingCollision::fromBuilding(building, goal);
+        if (door && length <= step + 0.5f)
+        {
+            // Through the door, into the cell beyond.
+            glm::vec3 beyond = length > 0.01f ? goal + toGoal * (0.75f / length) : goal;
+            beyond.y = goal.y;
+            if (length > 0.01f)
+            {
+                setDirection(toGoal.x, toGoal.z);
+            }
+            updatePosition(BuildingCollision::cellId(building, next), beyond);
+            return;
+        }
+        glm::vec3 toward = goalWorld;
+        glm::vec3 corner;
+        if (gBuildingCollision->nextStep(myWorld, goalWorld, &corner))
+        {
+            toward = corner;
+        }
+        glm::vec3 d = toward - myWorld;
+        d.y = 0;
+        float l = glm::length(d);
+        if (l < 0.01f)
+        {
+            return;
+        }
+        glm::vec3 position = myWorld + d * (std::min(step, l) / l);
+        if (glm::distance(position, getHomePosition()) > _leash())
+        {
+            return;
+        }
+        position.y = getHeightAt2DPosition(position.x, position.z, true);
+        setDirection(d.x, d.z);
+        updatePosition(0, position);
+        return;
+    }
+    // Indoors: to the next door, or to the target in the same cell.
+    if (door && length <= step + 0.3f)
+    {
+        glm::vec3 beyond = length > 0.01f ? goal + toGoal * (0.75f / length) : goal;
+        beyond.y = goal.y;
+        if (next == 0)
+        {
+            // Out of the building.
+            glm::vec3 world = BuildingCollision::fromBuilding(building, beyond);
+            glm::vec3 worldDirection = world - BuildingCollision::fromBuilding(building, goal);
+            if (Heightmap::isHeightmapCacheAvaliable())
+            {
+                world.y = getHeightAt2DPosition(world.x, world.z, true);
+            }
+            if (std::abs(worldDirection.x) + std::abs(worldDirection.z) > 0.01f)
+            {
+                setDirection(worldDirection.x, worldDirection.z);
+            }
+            updatePosition(0, world);
+        }
+        else
+        {
+            updatePosition(BuildingCollision::cellId(building, next), beyond);
+        }
+        return;
+    }
+    if (length < 0.01f)
+    {
+        return;
+    }
+    float t = std::min(1.0f, step / length);
+    glm::vec3 position = me + toGoal * t;
+    position.y = me.y + (goal.y - me.y) * t;
+    if (glm::distance(BuildingCollision::fromBuilding(building, position), getHomePosition()) > _leash())
+    {
+        return;
+    }
+    setDirection(toGoal.x, toGoal.z);
+    updatePosition(getParentId(), position);
+}
+
 // A creature in a cave or bunker sees only who is in the same building:
 // the server has no walls, and distance alone let it shoot through rock at
 // players outside. Outdoors, everyone counts.
@@ -1072,9 +1263,35 @@ bool AttackableCreature::_inReach(CreatureObject* other) const
 // little above the ground at each end.
 bool AttackableCreature::_canSee(const CreatureObject* other) const
 {
-    if (!other || getParentId() != 0 || other->getParentId() != 0)
+    if (!other)
     {
         return true;
+    }
+    if (getParentId() != 0 || other->getParentId() != 0)
+    {
+        // Indoors (pathfinding, indoors): in the same cell, or through a
+        // doorway between the two cells (outdoors being cell 0). Without the
+        // building's layout, as before: it sees.
+        bool meIn = getParentId() != 0;
+        bool heIn = other->getParentId() != 0;
+        Object* mine = const_cast<Object*>(getRootParent());
+        Object* his = const_cast<Object*>(other->getRootParent());
+        if (meIn && heIn && mine != his)
+        {
+            return false;
+        }
+        Object* building = meIn ? mine : his;
+        if (!gBuildingCollision->layoutOf(building))
+        {
+            return true;
+        }
+        int a = meIn ? BuildingCollision::cellIndex(building, getParentId()) : 0;
+        int b = heIn ? BuildingCollision::cellIndex(building, other->getParentId()) : 0;
+        glm::vec3 pa = meIn ? mPosition : BuildingCollision::toBuilding(building, mPosition);
+        glm::vec3 pb = heIn ? other->mPosition : BuildingCollision::toBuilding(building, other->mPosition);
+        pa.y += 1.5f;
+        pb.y += 1.0f;
+        return a >= 0 && b >= 0 && gBuildingCollision->seesBetween(building, a, pa, b, pb);
     }
     const float kEyeHeight = 1.5f;
     const float kAimHeight = 1.0f;
@@ -1194,6 +1411,12 @@ void AttackableCreature::_chase(void)
                 gMessageLib->sendUpdateTransformMessage(this);
             }
         }
+        return;
+    }
+    // Either indoors: by the building's doorways.
+    if (getParentId() != 0 || target->getParentId() != 0)
+    {
+        _chaseIndoors(target);
         return;
     }
     toTarget.y = 0;

@@ -103,6 +103,24 @@ crosses a wall. Footprints still serve the sight log.
 Confirmed on the VM (Dec 2026): the same trooper now finds its way out of
 its recess and round the capitol to the player.
 
+Pathfinding, indoors (Dec 2026, to test). A building's layout lists its
+cells' doorways (each cell's PRTL links: the portal, the cell beyond,
+whether passable; PRTS the portals' outlines), and its cells are its
+CellObjects in id order, as the snapshot numbers them (checked on the
+Tatooine cantina: cells 1-15 are 1028645-1028659). `common::FirstDoor`
+finds the first doorway on the shortest way from a point in one cell to a
+point in another (outdoors is cell 0); in every Tatooine layout tried, each
+room is reached from outdoors. A creature now chases into, through and out
+of buildings by their doorways: outdoors to the door (round walls), through
+it into the cell beyond, door to door, out again. It sees a target in the
+same cell, or through the doorway between their two cells (indoors and
+out), so it comes in rather than shooting through a wall. One indoors that
+gives up steps out by its doors before walking home, and the leash is
+measured in the world. Not yet: rooms' own walls and furniture (within a
+cell it walks straight), floors' heights between doorways (it goes from a
+doorway's floor to the next in a straight line), and buildings without a
+layout (as before).
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

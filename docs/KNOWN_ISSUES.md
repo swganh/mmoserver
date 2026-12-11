@@ -85,6 +85,22 @@ median 1.1 m off, against 5 m turned the other ways). To test: no shots
 through Bestine's walls; creatures go round them. A row of walls and
 pillars is gone round one piece at a time, which may look hesitant.
 
+Tested on the VM: the sight log shows Bestine's city walls and the capitol's
+walls blocking shots, and archways letting them through their opening. But a
+dark trooper whose post is in a recess of the capitol (-1131, -3612) ran
+through the wall to the player: a convex footprint takes in the ground of a
+building's recesses, and a walker inside a footprint went straight on. The
+footprints are no longer used for the way: when a straight step would go
+through the walls (at knee or chest height), the walls near it are drawn
+onto a grid of half-metre cells from their own triangles (the upright ones,
+in a walker's height), widened by a walker's clearance, and the walker goes
+to the furthest point in sight along the shortest way over it (A*,
+`common::GridPath`, `BuildingCollision::nextStep`). The grid takes in
+whatever the straight way runs into, with 8 m round it (at most 256 cells a
+side, coarser for a big building). Checked on the capitol's walls: from the
+trooper's post, ways out to the far side and round it, none of whose legs
+crosses a wall. Footprints still serve the sight log.
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

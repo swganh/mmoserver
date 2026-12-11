@@ -1186,11 +1186,12 @@ void AttackableCreature::_chase(void)
     }
     glm::vec3 position = mPosition + toTarget * (step / distance);
 
-    // Round a building in the way, by its corners (pathfinding, stage 1):
-    // toward the next corner of the way round instead of straight on.
+    // Round the walls in the way, buildings' and the scenery's
+    // (pathfinding): toward the next point of the way round instead of
+    // straight on.
     glm::vec3 corner;
     if (getParentId() == 0 && target->getParentId() == 0
-            && gBuildingCollision->wayRound(mPosition, target->mPosition, &corner))
+            && gBuildingCollision->nextStep(mPosition, target->mPosition, &corner))
     {
         glm::vec3 toCorner = corner - mPosition;
         toCorner.y = 0;

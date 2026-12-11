@@ -27,6 +27,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "ZoneServer/BuildingCollision.h"
 
+#include "Common/GridPath.h"
+
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -52,6 +54,7 @@ void BuildingCollision::init(const std::string& folder, const std::string& plane
     mLayouts.clear();
     mOutsides.clear();
     mFootprints.clear();
+    mPlaced.clear();
     _loadScenery(folder + "scenery_" + planet + ".txt");
     std::ifstream in(folder + "building_layouts.txt");
     if (!in.good())
@@ -563,5 +566,184 @@ bool BuildingCollision::wayRound(const glm::vec3& from, const glm::vec3& to, glm
         return false;
     }
     *next = glm::vec3(way[0].x, from.y, way[0].z);
+    return true;
+}
+
+const BuildingCollision::Placed* BuildingCollision::_placed(const Object* building)
+{
+    auto cached = mPlaced.find(building->getId());
+    if (cached != mPlaced.end())
+    {
+        return cached->second.get();
+    }
+    std::shared_ptr<Placed> placed;
+    const BuildingObject* asBuilding = dynamic_cast<const BuildingObject*>(building);
+    const Outside* outside = asBuilding ? _outside(const_cast<BuildingObject*>(asBuilding)->getModelString().getAnsi()) : nullptr;
+    if (outside)
+    {
+        placed = std::make_shared<Placed>();
+        placed->lo = glm::vec3(1e9f);
+        placed->hi = glm::vec3(-1e9f);
+        for (const common::LayoutTriangle& t : outside->walls)
+        {
+            common::LayoutTriangle w;
+            common::LayoutPoint* out[3] = {&w.a, &w.b, &w.c};
+            const common::LayoutPoint* in3[3] = {&t.a, &t.b, &t.c};
+            for (int k = 0; k < 3; ++k)
+            {
+                glm::vec3 p = fromBuilding(building, glm::vec3(in3[k]->x, in3[k]->y, in3[k]->z));
+                *out[k] = common::LayoutPoint{p.x, p.y, p.z};
+                placed->lo = glm::min(placed->lo, p);
+                placed->hi = glm::max(placed->hi, p);
+            }
+            placed->walls.push_back(w);
+        }
+    }
+    mPlaced[building->getId()] = placed;
+    return placed.get();
+}
+
+void BuildingCollision::_wallsNear(const glm::vec3& lo, const glm::vec3& hi, std::vector<WallGroup>* out)
+{
+    out->clear();
+    auto overlaps = [&](const glm::vec3& l, const glm::vec3& h) {
+        return l.x <= hi.x && h.x >= lo.x && l.z <= hi.z && h.z >= lo.z && l.y <= hi.y && h.y >= lo.y;
+    };
+    if (!mLayouts.empty())
+    {
+        for (uint64 id : *gWorldManager->getStructureList())
+        {
+            Object* building = gWorldManager->getObjectById(id);
+            if (!building || !dynamic_cast<BuildingObject*>(building))
+            {
+                continue;
+            }
+            const Placed* placed = _placed(building);
+            if (placed && overlaps(placed->lo, placed->hi))
+            {
+                out->push_back(WallGroup{&placed->walls, placed->lo, placed->hi});
+            }
+        }
+    }
+    std::vector<const Piece*> pieces;
+    _piecesNear(lo, hi, &pieces);
+    for (const Piece* piece : pieces)
+    {
+        if (overlaps(piece->lo, piece->hi))
+        {
+            out->push_back(WallGroup{&piece->walls, piece->lo, piece->hi});
+        }
+    }
+}
+
+bool BuildingCollision::nextStep(const glm::vec3& from, const glm::vec3& to, glm::vec3* next)
+{
+    // The height a walker stands in, from a little above its feet to above
+    // its head, and the ground round the two ends.
+    const float kMargin = 12.0f;
+    const float kRoundMargin = 8.0f;  // room to go round what's in the way
+    const float kFeet = 0.3f;
+    const float kHead = 2.0f;
+    const int kMaxCells = 256;
+    float base = std::min(from.y, to.y);
+    float top = std::max(from.y, to.y) + kHead;
+    glm::vec3 lo(std::min(from.x, to.x) - kMargin, base + kFeet, std::min(from.z, to.z) - kMargin);
+    glm::vec3 hi(std::max(from.x, to.x) + kMargin, top, std::max(from.z, to.z) + kMargin);
+    std::vector<WallGroup> near;
+    _wallsNear(lo, hi, &near);
+    if (near.empty())
+    {
+        return false;
+    }
+    // The straight way, at knee and at chest height: clear, it is taken.
+    // What it runs into widens the grid to take that in whole, with room to
+    // go round it.
+    bool clear = true;
+    for (const WallGroup& group : near)
+    {
+        bool hit = false;
+        for (float height : {0.5f, 1.5f})
+        {
+            common::LayoutPoint p {from.x, from.y + height, from.z};
+            common::LayoutPoint q {to.x, to.y + height, to.z};
+            for (const common::LayoutTriangle& t : *group.walls)
+            {
+                if (common::SegmentHitsTriangle(p, q, t))
+                {
+                    hit = true;
+                    break;
+                }
+            }
+            if (hit)
+            {
+                break;
+            }
+        }
+        if (hit)
+        {
+            clear = false;
+            lo.x = std::min(lo.x, group.lo.x - kRoundMargin);
+            lo.z = std::min(lo.z, group.lo.z - kRoundMargin);
+            hi.x = std::max(hi.x, group.hi.x + kRoundMargin);
+            hi.z = std::max(hi.z, group.hi.z + kRoundMargin);
+        }
+    }
+    if (clear)
+    {
+        return false;
+    }
+    // The walls of what lies in the widened grid.
+    _wallsNear(lo, hi, &near);
+    // A grid of half-metre cells (coarser over a wide one, at most
+    // kMaxCells a side), the walls standing in the walker's height drawn
+    // in: a wall is upright, so its triangles' edges on the ground are its
+    // line. Floors, roofs and ramps (lying more flat than upright) are
+    // walked on or under, not drawn.
+    float span = std::max(hi.x - lo.x, hi.z - lo.z);
+    float cell = std::max(0.5f, span / float(kMaxCells));
+    int width = int(std::ceil((hi.x - lo.x) / cell));
+    int height = int(std::ceil((hi.z - lo.z) / cell));
+    common::GridPath grid(lo.x, lo.z, cell, width, height);
+    for (const WallGroup& group : near)
+    {
+        for (const common::LayoutTriangle& tri : *group.walls)
+        {
+            const common::LayoutTriangle* t = &tri;
+            float tlo = std::min(t->a.y, std::min(t->b.y, t->c.y));
+            float thi = std::max(t->a.y, std::max(t->b.y, t->c.y));
+            if (thi < lo.y || tlo > hi.y)
+            {
+                continue;
+            }
+            glm::vec3 e1(t->b.x - t->a.x, t->b.y - t->a.y, t->b.z - t->a.z);
+            glm::vec3 e2(t->c.x - t->a.x, t->c.y - t->a.y, t->c.z - t->a.z);
+            glm::vec3 normal = glm::cross(e1, e2);
+            float length = glm::length(normal);
+            if (length < 1e-6f || std::fabs(normal.y) / length > 0.7f)
+            {
+                continue;
+            }
+            grid.blockLine(t->a.x, t->a.z, t->b.x, t->b.z);
+            grid.blockLine(t->b.x, t->b.z, t->c.x, t->c.z);
+            grid.blockLine(t->c.x, t->c.z, t->a.x, t->a.z);
+        }
+    }
+    grid.grow(cell < 0.75f ? 1 : 0);  // a walker's clearance, at least half a metre
+    int sx = 0, sz = 0, gx = 0, gz = 0;
+    if (!grid.nearestFree(from.x, from.z, &sx, &sz, 4) || !grid.nearestFree(to.x, to.z, &gx, &gz, 6))
+    {
+        return false;
+    }
+    std::vector<std::pair<int, int>> way = grid.find(sx, sz, gx, gz);
+    if (way.size() < 2)
+    {
+        return false;
+    }
+    std::pair<int, int> target = grid.furthestInSight(way);
+    if (target == way[0])
+    {
+        target = way[1];
+    }
+    *next = glm::vec3(grid.centreX(target.first), from.y, grid.centreZ(target.second));
     return true;
 }

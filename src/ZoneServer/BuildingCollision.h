@@ -88,6 +88,15 @@ public:
     // already (it can't be gone round).
     bool wayRound(const glm::vec3& from, const glm::vec3& to, glm::vec3* next);
 
+    // Finding the way round walls (pathfinding, stage 2): when a walker's
+    // straight way from `from` to `to` would go through the walls of a
+    // building or a piece of scenery (at knee and chest height), the next
+    // point to walk to, in `next` (its height left to the caller), and
+    // true: over a half-metre grid of the ground round them, the walls
+    // drawn in from their own triangles (common::GridPath). False when the
+    // straight way is clear, or there is no way round within the grid.
+    bool nextStep(const glm::vec3& from, const glm::vec3& to, glm::vec3* next);
+
 private:
     struct Outside
     {
@@ -122,6 +131,23 @@ private:
     };
 
     const Footprint* _footprint(const Object* building);
+    // A building's outer walls in the world, and their box.
+    struct Placed
+    {
+        std::vector<common::LayoutTriangle> walls;
+        glm::vec3 lo;
+        glm::vec3 hi;
+    };
+    const Placed* _placed(const Object* building);
+    // The walls near the box from lo to hi (buildings' and scenery's), each
+    // building's or piece's together, with its box.
+    struct WallGroup
+    {
+        const std::vector<common::LayoutTriangle>* walls;
+        glm::vec3 lo;
+        glm::vec3 hi;
+    };
+    void _wallsNear(const glm::vec3& lo, const glm::vec3& hi, std::vector<WallGroup>* out);
     static std::shared_ptr<Footprint> _makeFootprint(const std::vector<common::GroundPoint>& outline,
                                                      const glm::vec3& centre);
     void _loadScenery(const std::string& path);
@@ -137,6 +163,7 @@ private:
     std::map<std::string, std::string> mLayouts;                 // template -> .pob
     std::map<std::string, std::shared_ptr<Outside>> mOutsides;   // .pob -> walls (null: none)
     std::map<uint64_t, std::shared_ptr<Footprint>> mFootprints; // building -> footprint (null: none)
+    std::map<uint64_t, std::shared_ptr<Placed>> mPlaced;         // building -> walls in the world (null: none)
     std::vector<Piece> mPieces;
     std::unordered_map<int64_t, std::vector<uint32_t>> mGrid;    // 16 m cell -> pieces in it
     std::vector<uint32_t> mSeen;                                 // per piece, the query that saw it last

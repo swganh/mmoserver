@@ -1004,7 +1004,47 @@ void AttackableCreature::_walkTo(const glm::vec3& destination, float speed, uint
     setDirection(destination.x - mPosition.x, destination.z - mPosition.z);
     setPositionOffset((destination - mPosition) / static_cast<float>(steps));
     setRoamingSteps(steps);
+    mDetouring = false;
+    mDetourSteps = 0;
     enableHoming();
+}
+
+bool AttackableCreature::_steerRound(const glm::vec3& destination)
+{
+    if (getParentId() != 0)
+    {
+        return false;
+    }
+    glm::vec3 offset = getPositionOffset();
+    float stepLength = std::sqrt(offset.x * offset.x + offset.z * offset.z);
+    if (stepLength < 0.01f)
+    {
+        return false;
+    }
+    glm::vec3 corner;
+    glm::vec3 toward = destination;
+    bool round = gBuildingCollision->nextStep(mPosition, destination, &corner);
+    if (round)
+    {
+        toward = corner;
+        ++mDetourSteps;
+    }
+    else if (!mDetouring)
+    {
+        return false;  // straight on, as set out
+    }
+    // Toward the next point round (or, past the walls, the destination
+    // again), a step as long as before.
+    glm::vec3 direction = toward - mPosition;
+    direction.y = 0;
+    float length = glm::length(direction);
+    if (length > 0.01f)
+    {
+        setPositionOffset(direction * (std::min(stepLength, length) / length));
+        setDirection(direction.x, direction.z);
+    }
+    mDetouring = round || glm::distance(glm::vec2(mPosition.x, mPosition.z), glm::vec2(destination.x, destination.z)) > stepLength;
+    return round;
 }
 
 // A creature in a cave or bunker sees only who is in the same building:
@@ -1190,8 +1230,32 @@ void AttackableCreature::_chase(void)
     // (pathfinding): toward the next point of the way round instead of
     // straight on.
     glm::vec3 corner;
-    if (getParentId() == 0 && target->getParentId() == 0
-            && gBuildingCollision->nextStep(mPosition, target->mPosition, &corner))
+    bool round = false;
+    if (getParentId() == 0 && target->getParentId() == 0)
+    {
+        // The last way round while it holds: for up to 2 s, the target
+        // within 2 m of where it was, the point not yet reached.
+        uint64 now = gWorldManager->GetCurrentGlobalTick();
+        if (mChaseCornerAt && now - mChaseCornerAt < 2000
+                && glm::distance(target->mPosition, mChaseCornerFor) < 2.0f
+                && glm::distance(glm::vec2(mPosition.x, mPosition.z), glm::vec2(mChaseCorner.x, mChaseCorner.z)) > 0.5f)
+        {
+            corner = mChaseCorner;
+            round = true;
+        }
+        else if (gBuildingCollision->nextStep(mPosition, target->mPosition, &corner))
+        {
+            mChaseCorner = corner;
+            mChaseCornerFor = target->mPosition;
+            mChaseCornerAt = now;
+            round = true;
+        }
+        else
+        {
+            mChaseCornerAt = 0;
+        }
+    }
+    if (round)
     {
         glm::vec3 toCorner = corner - mPosition;
         toCorner.y = 0;
@@ -1266,11 +1330,20 @@ uint64 AttackableCreature::handleState(uint64 timeOverdue)
             {
                 // Incremental moves
                 movementCounter--;
+                // Round walls in the way (pathfinding): the steps go on
+                // until it gets there, not a jump through them at the end.
+                this->_steerRound(this->getDestination());
+                if (movementCounter == 0 && mDetouring && mDetourSteps < 400)
+                {
+                    movementCounter = 1;
+                }
                 if (movementCounter == 0)
                 {
                     // Do the final move
                     // this->mPosition = this->getDestination();
                     this->updatePosition(this->getParentId(), this->getDestination());
+                    mDetouring = false;
+                    mDetourSteps = 0;
                 }
                 else
                 {
@@ -1343,6 +1416,12 @@ uint64 AttackableCreature::handleState(uint64 timeOverdue)
 
                 // Incremental moves
                 movementCounter--;
+                // Round walls in the way home (pathfinding).
+                this->_steerRound(this->getDestination());
+                if (movementCounter == 0 && mDetouring && mDetourSteps < 400)
+                {
+                    movementCounter = 1;
+                }
                 if (movementCounter == 0)
                 {
                     this->disableHoming();
@@ -1350,6 +1429,8 @@ uint64 AttackableCreature::handleState(uint64 timeOverdue)
                     // Do the final move
                     // this->mPosition = this->getDestination();
                     this->updatePosition(this->getParentId(), this->getDestination());
+                    mDetouring = false;
+                    mDetourSteps = 0;
                 }
                 else
                 {
@@ -1681,6 +1762,8 @@ void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
     float zOffset = (destination.z - mPosition.z) / steps;
 
     setRoamingSteps((int32)steps);
+    mDetouring = false;
+    mDetourSteps = 0;
 
     // Calculate and save the offset for each movement request.
     setPositionOffset(glm::vec3(xOffset, yOffset, zOffset));

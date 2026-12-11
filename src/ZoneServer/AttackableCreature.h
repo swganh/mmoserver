@@ -406,6 +406,17 @@ public:
     // Whether nothing it knows of stands between it and the other (the
     // terrain, outdoors; KNOWN_ISSUES #66).
     bool _canSee(const CreatureObject* other) const;
+    // Points a walking step (roaming, going home) round the walls in the
+    // way to `destination`, keeping its length (pathfinding); true while
+    // it is going round them.
+    bool _steerRound(const glm::vec3& destination);
+    bool mDetouring = false;
+    int32 mDetourSteps = 0;
+    // The chase's last way round (pathfinding), kept a while so it isn't
+    // worked out again at every step: the point, what it was for, when.
+    glm::vec3 mChaseCorner;
+    glm::vec3 mChaseCornerFor;
+    uint64 mChaseCornerAt = 0;
     CreatureObject* _nearestReachable(void);
     bool mFixedInPlace = false;	// in a cell or at a lair's own height: no roaming or chasing
 

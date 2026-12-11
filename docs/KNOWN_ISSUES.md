@@ -47,6 +47,15 @@ it and the player doesn't attack until it comes round it. Still open: sight
 inside and into buildings (the cells' walls), and creatures walking round
 buildings, not through them (pathfinding).
 
+Tested on the VM (Dec 2026): the list loads (336 templates) and the walls
+of the buildings round a fight load (33 near Bestine), but a dark trooper
+still shot through a wall by the capitol. Not settled which: the wall may
+be the client's own scenery (its world snapshot's statics: Bestine's arches
+and city walls aren't in the server's buildings), which nothing here knows
+of, or a building whose walls are turned (the rotation above). Parked for
+testers: target the wall (its Template), and the player's and the NPC's
+positions.
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

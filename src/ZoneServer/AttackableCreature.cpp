@@ -1144,6 +1144,10 @@ void AttackableCreature::_chaseIndoors(CreatureObject* target)
     float step = speed * activeDefaultPeriodTime / 1000.0f;
     int portal = -1, next = -1;
     bool door = common::FirstDoor(*layout, a, Point(me), b, Point(him), &portal, &next);
+    if (!door && a != b)
+    {
+        return;  // in another cell, with no way to it (a closed doorway): it stays where it is
+    }
     glm::vec3 goal = door ? Vec(common::DoorPoint(layout->portals[size_t(portal)])) : him;
     glm::vec3 toGoal = goal - me;
     toGoal.y = 0;

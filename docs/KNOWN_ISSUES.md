@@ -137,6 +137,14 @@ trooper went through all the same). With `scenery.py` re-run (Tatooine:
 6233 pieces, 5826 before), NPCs follow the player round the bank area
 rather than shooting through it.
 
+Ambient life (Dec 2026, to test): city droids wander. R2 to R5 astromechs,
+power, repair, bug and mouse droids among the filler NPCs (persistent_npcs,
+family 2, never moved before) stroll about within 8 m of their post, a walk
+at a time with a pause of 4-12 s, at 1 m/s, round the walls in the way, while
+a player is near (`WanderManager`; RECONSTRUCTED choices). Outdoors only for
+now: one indoors waits for the rooms' own walls. Tatooine has 16 R4s, 20 R3s,
+28 R2s, 30 R5s and 20 power droids among them.
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

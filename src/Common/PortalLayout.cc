@@ -178,7 +178,8 @@ void ReadShape(const std::string& d, const Chunk& shape, std::vector<LayoutTrian
         std::vector<Chunk> versions = Chunks(d, shape.body, shape.end);
         if (!versions.empty() && versions[0].form)
         {
-            const Chunk* box = Find(Chunks(d, versions[0].body, versions[0].end), "BOX ", false);
+            std::vector<Chunk> parts = Chunks(d, versions[0].body, versions[0].end);
+            const Chunk* box = Find(parts, "BOX ", false);
             if (box && box->end - box->body >= 24)
             {
                 AddBox(LayoutPoint{Float(d, box->body), Float(d, box->body + 4), Float(d, box->body + 8)},
@@ -227,7 +228,8 @@ bool ReadPortalLayout(const std::string& bytes, PortalLayout* layout)
     {
         return false;
     }
-    const Chunk* cels = Find(Chunks(bytes, versions[0].body, versions[0].end), "CELS", true);
+    std::vector<Chunk> layoutParts = Chunks(bytes, versions[0].body, versions[0].end);
+    const Chunk* cels = Find(layoutParts, "CELS", true);
     if (!cels)
     {
         return false;

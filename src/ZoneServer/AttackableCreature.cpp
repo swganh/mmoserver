@@ -1031,8 +1031,7 @@ bool AttackableCreature::_inReach(CreatureObject* other) const
 // little above the ground at each end.
 bool AttackableCreature::_canSee(const CreatureObject* other) const
 {
-    if (!other || getParentId() != 0 || other->getParentId() != 0
-            || !Heightmap::isHeightmapCacheAvaliable())
+    if (!other || getParentId() != 0 || other->getParentId() != 0)
     {
         return true;
     }
@@ -1040,7 +1039,10 @@ bool AttackableCreature::_canSee(const CreatureObject* other) const
     const float kAimHeight = 1.0f;
     common::SightPoint eye {mPosition.x, mPosition.y + kEyeHeight, mPosition.z};
     common::SightPoint aim {other->mPosition.x, other->mPosition.y + kAimHeight, other->mPosition.z};
-    if (common::TerrainHides(eye, aim, [](float x, float z) { return gHeightmap->getCachedHeight(x, z); }))
+    // The terrain only with a heightmap (heightmaps are optional); the
+    // buildings either way.
+    if (Heightmap::isHeightmapCacheAvaliable()
+            && common::TerrainHides(eye, aim, [](float x, float z) { return gHeightmap->getCachedHeight(x, z); }))
     {
         return false;
     }

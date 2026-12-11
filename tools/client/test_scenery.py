@@ -93,13 +93,27 @@ class SceneryTest(unittest.TestCase):
 
     def test_objects_with_collision_and_their_shapes(self):
         shapes, objects = scenery.scenery("tatooine", self.read)
-        self.assertEqual([1, 4], [o[0] for o in objects])
+        self.assertEqual([1, 4], [o[0] for o in objects])  # the building has no layout or appearance here
         wall, pillar = objects
         self.assertEqual(12, len(shapes[wall[1]]))            # a box
         self.assertEqual(32, len(shapes[pillar[1]]))          # an 8-sided column
         self.assertEqual((10.0, 0.0, 20.0), wall[2])
         # The snapshot's rotation (w, x, y, z), written x, y, z, w.
         self.assertEqual((0.0, 1.0, 0.0, 0.0), pillar[3])
+
+    def test_a_building_s_walls_come_from_its_layout(self):
+        # The house: a portal layout whose first cell has a box for walls.
+        cell = form("CELL", form("0005", chunk("DATA", struct.pack("<i", 1) + b"\0r0\0x\0\0")
+                                       + form("CMSH", form("0000", form("IDTL", form("0000",
+                                           chunk("VERT", floats(0, 0, 0, 4, 0, 0, 4, 3, 0))
+                                           + chunk("INDX", struct.pack("<3i", 0, 1, 2))))))))
+        self.files["appearance/house.pob"] = form("PRTO", form("0003", chunk("DATA", struct.pack("<2i", 0, 1))
+                                                                 + form("PRTS", b"") + form("CELS", cell)))
+        self.files["object/building/shared_house.iff"] = (
+            b"XXXX\0\0\0\0portalLayoutFilename\0\x01appearance/house.pob\0")
+        shapes, objects = scenery.scenery("tatooine", self.read)
+        self.assertEqual([1, 2, 4], [o[0] for o in objects])
+        self.assertEqual(1, len(shapes[objects[1][1]]))
 
     def test_the_shape_is_the_collision_not_the_bounds(self):
         shapes, objects = scenery.scenery("tatooine", self.read)

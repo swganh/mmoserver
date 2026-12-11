@@ -391,7 +391,17 @@ void BuildingCollision::_piecesNear(const glm::vec3& a, const glm::vec3& b, std:
                 if (mSeen[index] != mQuery)
                 {
                     mSeen[index] = mQuery;
-                    out->push_back(&mPieces[index]);
+                    Piece& piece = mPieces[index];
+                    // A snapshot building the server has itself is left to
+                    // its layout (looked up once, the world loaded by then).
+                    if (piece.server < 0)
+                    {
+                        piece.server = dynamic_cast<BuildingObject*>(gWorldManager->getObjectById(piece.id)) ? 1 : 0;
+                    }
+                    if (piece.server == 0)
+                    {
+                        out->push_back(&piece);
+                    }
                 }
             }
         }

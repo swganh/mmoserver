@@ -121,6 +121,15 @@ cell it walks straight), floors' heights between doorways (it goes from a
 doorway's floor to the next in a straight line), and buildings without a
 layout (as before).
 
+Tested on the VM: storm commandos by the Bestine bank shot through walls
+the sight log didn't know. Of the 415 buildings in Tatooine's snapshot,
+255 aren't in the server's `buildings` table (filler blocks, guard towers,
+parking garages, shuttleports, the bank), and `scenery.py` had left out
+all of `object/building/` as the server's. It now takes them in, their
+outer walls from their portal layout's first cell (else their appearance),
+and the zone leaves out the ones it has itself (their walls come from their
+layouts). Re-run `scenery.py` to have them.
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

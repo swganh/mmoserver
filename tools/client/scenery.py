@@ -18,8 +18,10 @@ repository), which the zone servers read:
     x y z x y z x y z            one line a triangle, in the object's coordinates
     object <id> <shape> x y z qx qy qz qw <template>
 
-Objects whose appearance has no collision are left out, as are buildings
-(object/building/: the servers read those from their portal layouts).
+Objects whose appearance has no collision are left out. Buildings
+(object/building/) are in, their outer walls from their portal layouts' first
+cell: the servers have many of them already (and leave those out when they
+read this), but not a city's filler blocks, banks, garages and the like.
 --extracted reads files extracted from the client (tre.py extract) under
 a folder instead of the archives.
 
@@ -178,9 +180,35 @@ def appearance_triangles(name, read, depth=0, cache=None):
     return out
 
 
-def template_appearance(name, read, seen=None):
-    """A template's appearanceFilename, following its base templates."""
-    key = b"appearanceFilename\0"
+def pob_triangles(name, read):
+    """The outer walls of a portal layout (.pob): its first cell's (r0's)
+    collision. See data/navigation/README.md and src/Common/PortalLayout.h
+    for the format."""
+    try:
+        d = read(name)
+    except KeyError:
+        return []
+    top = next(chunks(d, 0, len(d)), None)
+    if not top or top[1] != "PRTO":
+        return []
+    version = next(chunks(d, top[2], top[3]), None)
+    for t, s, b, e in chunks(d, version[2], version[3]) if version else []:
+        if t == "FORM" and s == "CELS":
+            cell = next(chunks(d, b, e), None)
+            if not cell:
+                return []
+            cell_version = next(chunks(d, cell[2], cell[3]), None)
+            out = []
+            for t2, s2, b2, e2 in chunks(d, cell_version[2], cell_version[3]) if cell_version else []:
+                if t2 == "FORM" and s2 != "PRTL":
+                    out += shape_triangles(d, t2, s2, b2, e2)
+            return out
+    return []
+
+
+def template_property(name, key, read, seen=None):
+    """A template's string property `key`, following its base templates."""
+    key = key.encode() + b"\0"
     seen = seen or set()
     while name and name not in seen:
         seen.add(name)
@@ -200,6 +228,11 @@ def template_appearance(name, read, seen=None):
                 end = data.find(b"\0", x + 8)
                 name = data[x + 8:end].decode("latin1") or None
     return None
+
+
+def template_appearance(name, read):
+    """A template's appearanceFilename, following its base templates."""
+    return template_property(name, "appearanceFilename", read)
 
 
 def snapshot_objects(d):
@@ -241,11 +274,18 @@ def scenery(planet, read):
     shape_of = {}  # template -> shape index (or None)
     shapes, objects, cache = [], [], {}
     for oid, template, (w, x, y, z), pos in snapshot_objects(d):
-        if template.startswith("object/building/"):
-            continue
         if template not in shape_of:
-            appearance = template_appearance(template, read)
-            tris = appearance_triangles(appearance, read, cache=cache) if appearance else []
+            # A building's outer walls from its portal layout (the servers
+            # read the layouts of the buildings they have; many a city's
+            # buildings, its filler blocks, banks and garages, they don't,
+            # and leave those to this); anything else's from its appearance.
+            tris = []
+            if template.startswith("object/building/"):
+                layout = template_property(template, "portalLayoutFilename", read)
+                tris = pob_triangles(layout, read) if layout else []
+            if not tris:
+                appearance = template_appearance(template, read)
+                tris = appearance_triangles(appearance, read, cache=cache) if appearance else []
             shape_of[template] = len(shapes) if tris else None
             if tris:
                 shapes.append(tris)

@@ -141,6 +141,9 @@ private:
         glm::vec3 lo;
         glm::vec3 hi;
         std::shared_ptr<Footprint> footprint;
+        // Whether it is one of the server's own buildings (whose walls come
+        // from their layouts): -1 not yet known.
+        int server = -1;
     };
 
     const Footprint* _footprint(const Object* building);

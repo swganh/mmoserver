@@ -1474,7 +1474,7 @@ look like the host (#40), so long runs wait for a separate machine
 On the VM (Nov 2026), all the servers then ran about 19 hours, idle and
 with a client connecting, without a crash.
 
-### 43. Camps have no terminal, and their layout and chair look wrong — terminal fixed; basic camp layout fixed, to retest
+### 43. Camps have no terminal, and their layout and chair look wrong — basic and improved camps done; the larger camps parked for players' input
 
 Found in the step 2 test pass (T39, Nov 2026): a basic camp placed with
 its tent, torches, decorative campfire and chair, but no camp terminal,
@@ -1573,6 +1573,16 @@ chairs round the High Quality camp's fire, and four white chairs round each
 of the High Tech camp's two tables with a campfire near them (its roasting
 spit stands well away). The Field Base screenshot shows no fire; migration
 116 gave its camp one, kept unless it looks wrong.
+
+Parked (Dec 2026). Confirmed on the VM: the basic camp (fire, chair,
+control panel at spots chosen in game) and the improved camp. The larger
+camps' own pieces come from the client and are right, but where the server's
+fire, chairs and panel go in them rests on a few period screenshots, and the
+tester has no memory of those camps. To revisit with players who camped
+pre-CU: for each camp, stand where a piece belongs and read the client's
+debug window (Player World), as was done for the basic camp. Also seen: the
+multi camp's panel is named "Multipersonal Camp Kit" (`item_n:camp_multi`,
+the kit's name; `camp.stf` may have no name for the camp itself).
 
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't

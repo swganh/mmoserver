@@ -131,7 +131,11 @@ and the zone leaves out the ones it has itself (their walls come from their
 layouts). Re-run `scenery.py` to have them.
 
 Confirmed on the VM (Dec 2026): an elite sand trooper followed the player
-into the Bestine cantina, by its door.
+into the Bestine cantina, by its door (the client didn't open the door for
+it: doors are the client's, opening for what it takes for a walker; the
+trooper went through all the same). With `scenery.py` re-run (Tatooine:
+6233 pieces, 5826 before), NPCs follow the player round the bank area
+rather than shooting through it.
 
 ### 65. The mission browser's X doesn't close it — open, client side
 

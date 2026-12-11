@@ -122,6 +122,12 @@ const BuildingCollision::Outside* BuildingCollision::_outside(const std::string&
             }
         }
         outside->radius = radius;
+        LOG(WARNING) << "Buildings: the outer walls of " << model << " (" << layout->second << "), "
+                     << outside->walls.size() << " triangles";
+    }
+    else
+    {
+        LOG(WARNING) << "Buildings: " << layout->second << " (for " << model << ") has no outer walls";
     }
     mOutsides[layout->second] = outside;
     return outside.get();

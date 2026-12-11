@@ -35,6 +35,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include <glm/glm.hpp>
 
+#include "Common/Footprint.h"
 #include "Common/PortalLayout.h"
 
 class Object;
@@ -62,6 +63,17 @@ public:
     // inverse of Object::getWorldPosition, as the server places things in
     // the building's cells.
     static glm::vec3 toBuilding(const Object* building, const glm::vec3& world);
+    // The reverse: a position in the building's coordinates in the world,
+    // as Object::getWorldPosition.
+    static glm::vec3 fromBuilding(const Object* building, const glm::vec3& local);
+
+    // Walking round buildings (pathfinding, stage 1): when the straight way
+    // on the ground from `from` to `to` goes through a building's
+    // footprint, the first corner of the way round the nearest such
+    // building, in `next` (its height is left to the caller), and true.
+    // False when the way is clear, or when either end is in a footprint
+    // already (it can't be gone round).
+    bool wayRound(const glm::vec3& from, const glm::vec3& to, glm::vec3* next);
 
 private:
     struct Outside
@@ -70,13 +82,28 @@ private:
         glm::vec3 lo;
         glm::vec3 hi;
         float radius;  // around the building's origin, on the ground
+        std::vector<common::GroundPoint> outline;  // the walls' footprint, in its coordinates
     };
+
+    // A building's footprint in the world: `block`, the outline widened by a
+    // walker's clearance; `corners`, a little wider again, the corners a
+    // walker goes round by.
+    struct Footprint
+    {
+        std::vector<common::GroundPoint> block;
+        std::vector<common::GroundPoint> corners;
+        glm::vec3 centre;
+        float radius;
+    };
+
+    const Footprint* _footprint(const Object* building);
 
     const Outside* _outside(const std::string& model);
 
     std::string mFolder;
     std::map<std::string, std::string> mLayouts;                 // template -> .pob
     std::map<std::string, std::shared_ptr<Outside>> mOutsides;   // .pob -> walls (null: none)
+    std::map<uint64_t, std::shared_ptr<Footprint>> mFootprints; // building -> footprint (null: none)
 };
 
 #define gBuildingCollision BuildingCollision::Instance()

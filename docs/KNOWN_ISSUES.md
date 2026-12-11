@@ -56,6 +56,19 @@ of, or a building whose walls are turned (the rotation above). Parked for
 testers: target the wall (its Template), and the player's and the NPC's
 positions.
 
+Pathfinding, stage 1: walking round buildings (Dec 2026, to test; branch
+`pathfinding`). A chasing creature whose straight way to its target crosses
+a building's footprint goes round it instead of through it. A footprint is
+the convex outline of the building's outer walls near the ground (their
+lowest 3 m), from the same layouts, widened by 0.6 m; the creature walks to
+the next corner of the shortest way round (the outline widened by another
+0.6 m), worked out again at every step (`common::WayAround`,
+`BuildingCollision::wayRound`). Not yet: a target standing within 0.6 m
+of a wall (it is in the footprint, so the creature comes straight on),
+courtyards (a convex outline fills them), and creatures going into
+buildings. To test: run round a building with a creature after you; it
+follows round the corners.
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

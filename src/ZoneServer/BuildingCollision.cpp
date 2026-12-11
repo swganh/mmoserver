@@ -122,6 +122,23 @@ const BuildingCollision::Outside* BuildingCollision::_outside(const std::string&
             }
         }
         outside->radius = radius;
+        // The footprint: the walls near the ground (a roof or an overhang
+        // reaches out further than the walls stand), or all of them for a
+        // building with nothing low.
+        std::vector<common::GroundPoint> low;
+        std::vector<common::GroundPoint> all;
+        for (const common::LayoutTriangle& t : outside->walls)
+        {
+            for (const common::LayoutPoint* p : {&t.a, &t.b, &t.c})
+            {
+                all.push_back(common::GroundPoint{p->x, p->z});
+                if (p->y < outside->lo.y + 3.0f)
+                {
+                    low.push_back(common::GroundPoint{p->x, p->z});
+                }
+            }
+        }
+        outside->outline = common::ConvexHull(low.size() >= 3 ? low : all);
         LOG(WARNING) << "Buildings: the outer walls of " << model << " (" << layout->second << "), "
                      << outside->walls.size() << " triangles";
     }
@@ -139,6 +156,57 @@ glm::vec3 BuildingCollision::toBuilding(const Object* building, const glm::vec3&
     float length = std::sqrt(d.x * d.x + d.z * d.z);
     float phi = std::atan2(d.x, d.z) + glm::angle(building->mDirection) - 3.14159265f;
     return glm::vec3(std::sin(phi) * length, d.y, std::cos(phi) * length);
+}
+
+glm::vec3 BuildingCollision::fromBuilding(const Object* building, const glm::vec3& local)
+{
+    float length = std::sqrt(local.x * local.x + local.z * local.z);
+    float theta = glm::angle(building->mDirection) - std::atan2(local.x, local.z);
+    return glm::vec3(building->mPosition.x + std::sin(theta) * length, building->mPosition.y + local.y,
+                     building->mPosition.z - std::cos(theta) * length);
+}
+
+const BuildingCollision::Footprint* BuildingCollision::_footprint(const Object* building)
+{
+    auto cached = mFootprints.find(building->getId());
+    if (cached != mFootprints.end())
+    {
+        return cached->second.get();
+    }
+    std::shared_ptr<Footprint> footprint;
+    const BuildingObject* asBuilding = dynamic_cast<const BuildingObject*>(building);
+    const Outside* outside = asBuilding ? _outside(const_cast<BuildingObject*>(asBuilding)->getModelString().getAnsi()) : nullptr;
+    if (outside && outside->outline.size() >= 3)
+    {
+        // A walker's clearance from the walls, and the corners a little
+        // further out than that, so a walker at a corner is clear of the
+        // walls it goes round.
+        const float kClearance = 0.6f;
+        const float kCornerMargin = 0.6f;
+        std::vector<common::GroundPoint> world;
+        for (const common::GroundPoint& p : outside->outline)
+        {
+            glm::vec3 w = fromBuilding(building, glm::vec3(p.x, 0.0f, p.z));
+            world.push_back(common::GroundPoint{w.x, w.z});
+        }
+        world = common::ConvexHull(world);
+        if (world.size() >= 3)
+        {
+            footprint = std::make_shared<Footprint>();
+            footprint->block = common::Inflate(world, kClearance);
+            footprint->corners = common::Inflate(world, kClearance + kCornerMargin);
+            footprint->centre = building->mPosition;
+            float radius = 0.0f;
+            for (const common::GroundPoint& p : footprint->corners)
+            {
+                radius = std::max(radius, std::sqrt((p.x - building->mPosition.x) * (p.x - building->mPosition.x)
+                                                    + (p.z - building->mPosition.z) * (p.z - building->mPosition.z)));
+            }
+            footprint->radius = radius;
+        }
+    }
+    mFootprints[building->getId()] = footprint;
+    return footprint.get();
 }
 
 namespace {
@@ -194,4 +262,50 @@ bool BuildingCollision::blocksSight(const glm::vec3& from, const glm::vec3& to)
         }
     }
     return false;
+}
+
+bool BuildingCollision::wayRound(const glm::vec3& from, const glm::vec3& to, glm::vec3* next)
+{
+    if (mLayouts.empty())
+    {
+        return false;
+    }
+    common::GroundPoint a {from.x, from.z};
+    common::GroundPoint b {to.x, to.z};
+    const Footprint* nearest = nullptr;
+    float nearestEnter = 2.0f;
+    for (uint64 id : *gWorldManager->getStructureList())
+    {
+        Object* building = gWorldManager->getObjectById(id);
+        if (!building || !dynamic_cast<BuildingObject*>(building))
+        {
+            continue;
+        }
+        const Footprint* footprint = _footprint(building);
+        if (!footprint || DistanceToSegment(from, to, footprint->centre) > footprint->radius)
+        {
+            continue;
+        }
+        if (common::Inside(a, footprint->block) || common::Inside(b, footprint->block))
+        {
+            continue;  // in it already: no way round
+        }
+        float enter = common::SegmentEnters(a, b, footprint->block);
+        if (enter >= 0.0f && enter < nearestEnter)
+        {
+            nearest = footprint;
+            nearestEnter = enter;
+        }
+    }
+    if (!nearest)
+    {
+        return false;
+    }
+    std::vector<common::GroundPoint> way = common::WayAround(a, b, nearest->block, nearest->corners);
+    if (way.size() < 2)
+    {
+        return false;
+    }
+    *next = glm::vec3(way[0].x, from.y, way[0].z);
+    return true;
 }

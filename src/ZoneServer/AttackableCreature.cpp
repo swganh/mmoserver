@@ -1168,6 +1168,23 @@ void AttackableCreature::_chase(void)
     }
     glm::vec3 position = mPosition + toTarget * (step / distance);
 
+    // Round a building in the way, by its corners (pathfinding, stage 1):
+    // toward the next corner of the way round instead of straight on.
+    glm::vec3 corner;
+    if (getParentId() == 0 && target->getParentId() == 0
+            && gBuildingCollision->wayRound(mPosition, target->mPosition, &corner))
+    {
+        glm::vec3 toCorner = corner - mPosition;
+        toCorner.y = 0;
+        float toCornerLength = glm::length(toCorner);
+        if (toCornerLength > 0.01f)
+        {
+            float cornerStep = std::min(speed * activeDefaultPeriodTime / 1000.0f, toCornerLength);
+            setDirection(toCorner.x, toCorner.z);
+            position = mPosition + toCorner * (cornerStep / toCornerLength);
+        }
+    }
+
     // Not past the leash.
     if (glm::distance(position, getHomePosition()) > _leash())
     {

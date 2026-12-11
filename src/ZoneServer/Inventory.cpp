@@ -102,11 +102,22 @@ void Inventory::handleObjectReady(Object* object,DispatchClient* client)
 		return;
 	}
 	
+	// A temporary item (a corpse's loot, NonPersistentItemFactory) comes
+	// without a parent: it is in this inventory, or the client puts it in
+	// the world and the loot window shows nothing.
+	if (!tangibleObject->getParentId())
+	{
+		tangibleObject->setParentId(this->getId());
+	}
+
 	// reminder: objects are owned by the global map, inventory only keeps references
 	addObjectSecure(object);
 
-	//initialize the Object and add it to the main Object map
-	gWorldManager->addObject(object);
+	//initialize the Object and add it to the main Object map; a creature's
+	// (corpse's) inventory isn't a world object itself, so its items are
+	// only registered (placing them in the world through it found no
+	// parent and crashed)
+	gWorldManager->addObject(object, gWorldManager->getObjectById(this->getId()) == NULL);
 
 	//let the containermanager take care of creation
 	gContainerManager->createObjectToRegisteredPlayers(this, object);

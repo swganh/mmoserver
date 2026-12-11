@@ -574,12 +574,15 @@ NPCObject* NonPersistentNpcFactory::createNonPersistentNpc(DatabaseResult* resul
         defaultWeapon->setId(gWorldManager->getRandomNpId());
 
         defaultWeapon->setParentId(npc->mId);
-        // The client's own creature weapon (object/weapon/creature/, on the
-        // base creature weapon with its weaponEffect and attackType), not the
-        // player's bare hands: with those, a krayt played its attack's
-        // animation but not its sound (KNOWN_ISSUES #54). Humanoid npcs
-        // equip their own weapon at respawn (creature_weapon).
-        defaultWeapon->setModelString("object/weapon/creature/shared_creature_default_weapon.iff");
+        // A melee weapon, by the client's own templates: the client plays a
+        // creature's attack_light as its ranged attack unless its weapon is
+        // a melee one, and the ranged animations carry no attack sound
+        // (KNOWN_ISSUES #54). The creature default weapon and the player's
+        // bare hands (which derives from it) keep the base weapon's game
+        // object type, 0x20000 (weapon), with effect "bolt"; the melee base
+        // is 0x20001 (melee) and, like the base, has no appearance. Humanoid
+        // npcs equip their own weapon at respawn (creature_weapon).
+        defaultWeapon->setModelString("object/weapon/melee/base/shared_base_melee.iff");
         defaultWeapon->setGroup(WeaponGroup_Unarmed);
         defaultWeapon->setEquipSlotMask(CreatureEquipSlot_Hold_Left);
         defaultWeapon->addInternalAttribute("weapon_group","1");

@@ -106,11 +106,12 @@ bool ScoutManager::createCamp(uint32 typeId,uint64 parentId, const glm::vec3& po
 	Camp* camp = new (Camp);
 	camp->mPosition = position;
 
-	camp->mDirection.x = 0;
-	camp->mDirection.y = 1;
-	camp->mDirection.z = 0;
-
-	camp->mDirection.w = 1;
+	// Unturned. The client places the camp's own pieces (tent, torches,
+	// cot, pots: the poi's clientdata .cdf) at offsets from the camp in its
+	// frame, and the camp's rows in structure_item_template are offsets in
+	// the same frame (KNOWN_ISSUES #43). This was (0, 1, 0, 1), not a unit
+	// quaternion, which put the client's pieces and ours apart.
+	camp->mDirection = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
 
 	camp->setParentId(parentId);
 	camp->setCustomName(customName.getAnsi());

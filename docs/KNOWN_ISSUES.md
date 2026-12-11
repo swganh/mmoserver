@@ -100,6 +100,8 @@ whatever the straight way runs into, with 8 m round it (at most 256 cells a
 side, coarser for a big building). Checked on the capitol's walls: from the
 trooper's post, ways out to the far side and round it, none of whose legs
 crosses a wall. Footprints still serve the sight log.
+Confirmed on the VM (Dec 2026): the same trooper now finds its way out of
+its recess and round the capitol to the player.
 
 ### 65. The mission browser's X doesn't close it — open, client side
 

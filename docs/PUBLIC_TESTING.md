@@ -80,17 +80,25 @@ The full rules are in `docs/FACTIONS.md`.
   lair comes back after a few minutes, not straight away.
 - **Behaviour:** creatures wander, pack animals help each other, and
   aggressive ones attack on sight.
-- **Attack sounds (new):** a creature plays its own attack and you hear it
+- **Attack sounds:** a creature plays its own attack and you hear it
   (a womp rat's bite). Tell us any creature that attacks in silence (the
   krayt dragon is known).
-- **Line of sight (new):** a creature or NPC can't hit you while a hill, a
-  dune or a building's wall is between you; it comes on until it can see
-  you. It may still walk through the building to get to you: walking round
-  buildings is still to come. If one shoots you through a wall, report the
-  building (its name when you target it) and where you and it stood
-  (`/loc`, and the NPC's position from the radar).
+- **Line of sight:** a creature or NPC can't hit you while a hill, a dune,
+  a building or a city's walls, pillars and archways are between you; it
+  comes on until it can see you. Archways and doorways can be shot through.
+- **Pathfinding (new):** a creature or NPC chasing you goes round buildings
+  and walls, out of recesses and courtyards, rather than through them. It
+  follows you into a building by its door, room to room over the floor
+  (round the bar, the booths and the walls) and out again. One that loses
+  you beyond its leash gives up after a few seconds and walks home, out by
+  the door if it is indoors. Report one that walks through a wall, gets
+  stuck, or shoots you through one: where you both were (`/loc`), the
+  building or wall, and what it did.
+- **City life (new):** astromech, power and repair droids wander about near
+  their spots, indoors and out. The old marching troopers round Bestine are
+  gone.
 
-### Corpses and loot (new)
+### Corpses and loot
 
 - **Looting:** killed creatures and NPCs carry credits and sometimes items:
   humanoids drop odds and ends, krayt dragons rarer things. Open the corpse
@@ -99,7 +107,7 @@ The full rules are in `docs/FACTIONS.md`.
   and only once.
 - **A looted corpse** goes away soon after it's empty.
 
-### Camps (new)
+### Camps
 
 - **The basic and improved camps** should look as they did: a fire among
   the camp's pieces, chairs you can sit in (you sit in the chair, facing

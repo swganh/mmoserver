@@ -102,8 +102,9 @@ The archives come from the [v0.6.0 release][3] and are checked against
 
 ### Navigation data (optional) ###
 
-Creatures can't see or shoot through buildings' outer walls when the zone
-servers have the buildings' layouts. These are your own client's files and
+Creatures can't see or shoot through buildings and a city's walls, and find
+their way round them and through buildings' rooms, when the zone servers
+have the buildings' layouts, their floors and the scenery's collision. These are your own client's files and
 are never in the repository: extract them into `data/navigation`, list
 which layout each building uses and the scenery's collision, as
 `data/navigation/README.md` says (`tools/client/tre.py`,

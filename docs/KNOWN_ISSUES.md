@@ -69,6 +69,22 @@ courtyards (a convex outline fills them), and creatures going into
 buildings. To test: run round a building with a creature after you; it
 follows round the corners.
 
+Tested on the VM: a creature followed round a guild hall, but an NPC still
+shot through walls, and one stood inside a building the player couldn't
+target: the client's own scenery. Most of a city's walls, pillars, archways
+and the like come from the client's world snapshot (`snapshot/<planet>.ws`),
+not the server's objects. `tools/client/scenery.py` reads each planet's
+snapshot, the objects' templates (`appearanceFilename`) and their
+appearances' collision shape (the second shape in a `.lod`'s or `.msh`'s
+`APPR`: boxes, meshes, cylinders, groups; a `.cmp`'s parts), and writes
+`data/navigation/scenery_<planet>.txt`; the zone reads its planet's at start.
+Its pieces now block sight and, those 1 m tall or more, the way, as a
+building does (4364 pieces on Tatooine from its city structures alone). The
+snapshot's rotation is w, x, y, z: with it, the walls' ends meet pillars (a
+median 1.1 m off, against 5 m turned the other ways). To test: no shots
+through Bestine's walls; creatures go round them. A row of walls and
+pillars is gone round one piece at a time, which may look hesitant.
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does

@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #define ANH_ZONESERVER_BUILDING_COLLISION_H
 
 #include <map>
+#include <unordered_map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -53,16 +54,23 @@ class BuildingCollision
 public:
     static BuildingCollision* Instance();
 
-    // Reads the list of layouts from `folder` (navigation/).
-    void init(const std::string& folder);
+    // Reads the list of layouts from `folder` (navigation/), and the
+    // planet's scenery (scenery_<planet>.txt, tools/client/scenery.py): the
+    // walls, pillars, archways and the like the client places itself, from
+    // its world snapshot, which the server has no objects for.
+    void init(const std::string& folder, const std::string& planet);
 
     // Whether a building's outer walls stand between two outdoor points;
     // `blocker`, when given, gets the building that does.
     bool blocksSight(const glm::vec3& from, const glm::vec3& to, uint64_t* blocker = nullptr);
 
-    // The building whose footprint the way on the ground from `from` to
-    // `to` goes through first, or 0 (for the sight log).
+    // The building or piece of scenery whose footprint the way on the
+    // ground from `from` to `to` goes through, or 0 (for the sight log).
     uint64_t footprintBetween(const glm::vec3& from, const glm::vec3& to);
+
+    // What an id from blocksSight or footprintBetween is: a building's
+    // template, or a piece of scenery's.
+    std::string describe(uint64_t id);
 
     // A world position in a building's own coordinates (its layout's), as
     // the server places things in the building's cells
@@ -90,9 +98,9 @@ private:
         std::vector<common::GroundPoint> outline;  // the walls' footprint, in its coordinates
     };
 
-    // A building's footprint in the world: `block`, the outline widened by a
-    // walker's clearance; `corners`, a little wider again, the corners a
-    // walker goes round by.
+    // A building's or a piece of scenery's footprint in the world: `block`,
+    // the outline widened by a walker's clearance; `corners`, a little
+    // wider again, the corners a walker goes round by.
     struct Footprint
     {
         std::vector<common::GroundPoint> block;
@@ -101,7 +109,27 @@ private:
         float radius;
     };
 
+    // A piece of scenery: its walls in the world, their box, its
+    // footprint (none for one too low to walk round).
+    struct Piece
+    {
+        uint64_t id;          // the snapshot's object id
+        std::string model;
+        std::vector<common::LayoutTriangle> walls;
+        glm::vec3 lo;
+        glm::vec3 hi;
+        std::shared_ptr<Footprint> footprint;
+    };
+
     const Footprint* _footprint(const Object* building);
+    static std::shared_ptr<Footprint> _makeFootprint(const std::vector<common::GroundPoint>& outline,
+                                                     const glm::vec3& centre);
+    void _loadScenery(const std::string& path);
+    // The pieces of scenery near the segment from a to b on the ground.
+    void _piecesNear(const glm::vec3& a, const glm::vec3& b, std::vector<const Piece*>* out);
+    // The footprints (and their ids) the way from a to b may go through.
+    void _footprintsNear(const glm::vec3& a, const glm::vec3& b,
+                         std::vector<std::pair<uint64_t, const Footprint*>>* out);
 
     const Outside* _outside(const std::string& model);
 
@@ -109,6 +137,10 @@ private:
     std::map<std::string, std::string> mLayouts;                 // template -> .pob
     std::map<std::string, std::shared_ptr<Outside>> mOutsides;   // .pob -> walls (null: none)
     std::map<uint64_t, std::shared_ptr<Footprint>> mFootprints; // building -> footprint (null: none)
+    std::vector<Piece> mPieces;
+    std::unordered_map<int64_t, std::vector<uint32_t>> mGrid;    // 16 m cell -> pieces in it
+    std::vector<uint32_t> mSeen;                                 // per piece, the query that saw it last
+    uint32_t mQuery = 0;
 };
 
 #define gBuildingCollision BuildingCollision::Instance()

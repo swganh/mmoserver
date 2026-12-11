@@ -1064,11 +1064,10 @@ bool AttackableCreature::_canSee(const CreatureObject* other) const
         if (now - last >= 10000)
         {
             last = now;
-            Object* building = gWorldManager->getObjectById(near);
             LOG(WARNING) << "Sight: " << getId() << " at " << mPosition.x << ", " << mPosition.z
                          << (blocked ? " can't see " : " sees ") << other->getId() << " at " << other->mPosition.x
                          << ", " << other->mPosition.z << (blocked ? ": the walls of " : " across the footprint of ")
-                         << near << " (" << (building ? building->getModelString().getAnsi() : "?") << ")";
+                         << near << " (" << gBuildingCollision->describe(near) << ")";
         }
     }
     return !blocked;

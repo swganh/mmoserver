@@ -165,6 +165,7 @@ the player hid in the alcoves: its leash (64 m) held it at the edge, and the
 player, within its leash and rifle range, still counted as in the fight, so
 it neither came on nor gave up. A creature held at its leash that can't see
 its target now gives up after 8 s and goes home (out by the doors).
+Confirmed on the VM (Dec 2026): the trooper gave up and went home.
 
 ### 65. The mission browser's X doesn't close it — open, client side
 

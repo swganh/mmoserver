@@ -4,12 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · {{ site_name }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='portal.css') }}">
+  {% if theme_url('favicon.svg') %}<link rel="icon" href="{{ theme_url('favicon.svg') }}" type="image/svg+xml">{% endif %}
+  {% if theme_url('favicon.ico') %}<link rel="icon" href="{{ theme_url('favicon.ico') }}" sizes="any">{% endif %}
+  {% if theme_url('apple-touch-icon.png') %}<link rel="apple-touch-icon" href="{{ theme_url('apple-touch-icon.png') }}">{% endif %}
+  <link rel="stylesheet" href="{{ theme_url('portal.css') }}">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="{{ url_for('auth.index') }}">{{ site_name }}</a>
+  <a class="brand" href="{{ url_for('auth.index') }}">{% if theme_url('favicon.svg') %}<img src="{{ theme_url('favicon.svg') }}" alt="">{% endif %}{{ site_name }}</a>
   <nav>
+    {% if home_url %}<a href="{{ home_url }}">Home</a>{% endif %}
     {% if g.user %}
       <a href="{{ url_for('account.overview') }}">My account</a>
       {% if has_permission('admin.access') %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}
@@ -30,5 +34,8 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
+<footer class="bottom">
+  {% if home_url %}<a href="{{ home_url }}">{{ home_url.split('//')[-1] }}</a> · {% endif %}Powered by MMOServer
+</footer>
 </body>
 </html>

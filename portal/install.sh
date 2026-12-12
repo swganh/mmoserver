@@ -357,8 +357,8 @@ install() {
 
     echo "Creating the '$portal_db' database and the '$db_user' database user"
     # The portal reads and writes game accounts, reads characters, gives
-    # characters the admin skills, and owns its own database; nothing else
-    # in the game database.
+    # characters the admin skills, reads the galaxy and server status, and
+    # owns its own database; nothing else in the game database.
     local host grants="CREATE DATABASE IF NOT EXISTS \`$portal_db\` CHARACTER SET utf8mb4;"
     for host in localhost 127.0.0.1; do
         grants+="CREATE USER IF NOT EXISTS '$db_user'@'$host';"
@@ -370,6 +370,9 @@ install() {
         grants+="GRANT SELECT, INSERT, DELETE ON \`$game_db\`.character_skills TO '$db_user'@'$host';"
         grants+="GRANT SELECT ON \`$game_db\`.skills TO '$db_user'@'$host';"
         grants+="GRANT SELECT ON \`$game_db\`.command_table TO '$db_user'@'$host';"
+        # Server status for /api/status (the landing page).
+        grants+="GRANT SELECT ON \`$game_db\`.galaxy TO '$db_user'@'$host';"
+        grants+="GRANT SELECT ON \`$game_db\`.config_process_list TO '$db_user'@'$host';"
     done
     sql -e "$grants FLUSH PRIVILEGES;"
 

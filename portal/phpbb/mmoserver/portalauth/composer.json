@@ -1,0 +1,20 @@
+{
+	"name": "mmoserver/portalauth",
+	"type": "phpbb-extension",
+	"description": "Sign in to the forum with your MMOServer game account, checked by the MMOServer portal.",
+	"homepage": "https://github.com/obi-two/mmoserver",
+	"version": "1.0.0",
+	"license": "GPL-2.0-only",
+	"authors": [
+		{ "name": "MMOServer contributors" }
+	],
+	"require": {
+		"php": ">=7.1.3"
+	},
+	"extra": {
+		"display-name": "MMOServer portal sign-in",
+		"soft-require": {
+			"phpbb/phpbb": ">=3.3.0,<4.0.0@dev"
+		}
+	}
+}

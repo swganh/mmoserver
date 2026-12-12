@@ -95,6 +95,39 @@ the portal to the internet without HTTPS: passwords would cross it in clear.
   written to the portal's log (`journalctl -u mmoportal`) instead, for an
   admin to pass on; staff can also set a password directly
 
+## Server status for a landing page
+
+`GET /api/status` answers with the galaxy's state, public and read-only:
+
+    {"galaxy": "SWGANH", "state": "online", "players": 7, "registration": false,
+     "zones": [{"name": "tatooine", "state": "online"}, ...],
+     "portal": "https://portal.example.com", "checked_at": 1765000000}
+
+`state` is `online`, `loading`, `locked` (staff only), `offline`, or
+`unknown` (the portal could not read the status: run `install.sh install`
+again for the grants). The answer is cached for `cache_seconds`. Settings
+are in the `[status]` section of `portal.cfg`: `allow_origin` lists the
+sites allowed to read it from a browser (a landing page on another host),
+and `server_run_dir` (server.sh's `run/` folder) makes a crashed server
+count as offline, which the database alone does not show. The landing page
+in `website/` uses it.
+
+## Themes
+
+`theme` in `portal.cfg` picks the look: a folder in
+`mmoportal/static/themes/` holding `portal.css`, and the icons it has
+(`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`). Two come with the
+portal: `default` (light and dark, following the browser) and `rebellion`
+(dark, amber). To make your own, copy one to a new folder, change it, and
+set `theme` to the folder's name.
+
+## The forum: one account for everything
+
+With `shared_secret` set in the `[forum]` section, a phpBB forum signs
+players in with their game accounts through `/api/forum/login`. The
+forum's side is a phpBB extension in `phpbb/`; its README says how it
+works and how to install it.
+
 ## Permissions
 
 Permissions are defined in `mmoportal/permissions.py`; roles are sets of

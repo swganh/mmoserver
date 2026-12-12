@@ -109,8 +109,8 @@ again for the grants). The answer is cached for `cache_seconds`. Settings
 are in the `[status]` section of `portal.cfg`: `allow_origin` lists the
 sites allowed to read it from a browser (a landing page on another host),
 and `server_run_dir` (server.sh's `run/` folder) makes a crashed server
-count as offline, which the database alone does not show. The landing page
-in `website/` uses it.
+count as offline, which the database alone does not show. A landing page
+on another site can use it to show whether the galaxy is up.
 
 ## Themes
 

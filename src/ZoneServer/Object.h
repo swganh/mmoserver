@@ -223,6 +223,8 @@ public:
         * \returns glm::vec3 The world position of an object.
         */
     glm::vec3 getWorldPosition() const;
+    // A world position in a building's own coordinates (its cells', its layout's).
+    static glm::vec3 toBuildingCoordinates(const Object* building, const glm::vec3& world);
 
     /*! Returns the current object's root (permission giving) parent. If the object is the root it returns itself.
         *

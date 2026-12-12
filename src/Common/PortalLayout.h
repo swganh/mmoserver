@@ -50,6 +50,13 @@ namespace common {
 // FORM DTAL group shapes; FORM EXSP (a bounding sphere) and FORM NULL add
 // nothing. Cell 0 (r0) is the building's outside: its collision is the
 // outer walls and roof.
+//
+// The doorways: PRTS holds the portals, each a PRTL (a count, then that many
+// x, y, z points; layout version 0003) or a FORM IDTL (version 0004, its
+// VERT the outline). A cell's FORM PRTL holds one chunk, its version: 0004
+// is (passable u8, portal int32, clockwise u8, cell int32, the door style,
+// NUL-terminated, a door hardpoint u8, a 3 x 4 transform), 0005 the same
+// after a 'disabled' u8.
 struct LayoutPoint
 {
     float x;
@@ -64,19 +71,50 @@ struct LayoutTriangle
     LayoutPoint c;
 };
 
+// A doorway out of a cell: which of the layout's portals it is, the cell it
+// leads to (0, r0, is outdoors), and whether it can be walked through.
+struct LayoutLink
+{
+    int portal;
+    int cell;
+    bool passable;
+};
+
 struct LayoutCell
 {
     std::string name;
+    std::string floor;  // its floor (a .flr under appearance/collision/), or empty
     std::vector<LayoutTriangle> collision;
+    std::vector<LayoutLink> links;
+};
+
+// A portal: the doorway's outline, in the building's coordinates.
+struct LayoutPortal
+{
+    std::vector<LayoutPoint> outline;
 };
 
 struct PortalLayout
 {
     std::vector<LayoutCell> cells;
+    std::vector<LayoutPortal> portals;
 };
 
 // Reads a .pob's bytes. False if they aren't a portal layout.
 bool ReadPortalLayout(const std::string& bytes, PortalLayout* layout);
+
+// A cell's floor (a .flr): the ground it can be walked on, as triangles in
+// the building's coordinates. FORM FLOR / FORM 0006 / VERT (a count, then
+// x, y, z floats) and TRIS (a count, then 60 bytes a triangle, its three
+// corners' indices first); then BTRE, BEDG and PGRF, not read. Versions
+// 0003-0005 are the same without the counts.
+struct Floor
+{
+    std::vector<LayoutTriangle> triangles;
+};
+
+// Reads a .flr's bytes. False if they aren't a floor.
+bool ReadFloor(const std::string& bytes, Floor* floor);
 
 // Whether the segment from p to q passes through the triangle (Moller and
 // Trumbore's test, either face).

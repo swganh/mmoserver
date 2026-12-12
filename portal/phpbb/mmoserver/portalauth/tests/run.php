@@ -217,6 +217,20 @@ namespace {
 	check('wrong, no forum user: local', decider::decide('wrong', null, null, $never), decider::FALLBACK_LOCAL);
 	check('unknown answer: as wrong', decider::decide('???', null, $linked, $never), decider::REFUSE_WRONG);
 
+	// Passwords go only over https, or plain http to this machine itself.
+	$allowed = function ($url) { return \mmoserver\portalauth\service\portal_client::url_allowed($url); };
+	check('url: https', $allowed('https://portal.example.com/api/forum/login'), true);
+	check('url: HTTPS in capitals', $allowed('HTTPS://portal.example.com'), true);
+	check('url: http localhost', $allowed('http://localhost:8080/api/forum/login'), true);
+	check('url: http 127.0.0.1', $allowed('http://127.0.0.1:8080/api/forum/login'), true);
+	check('url: http ::1', $allowed('http://[::1]:8080/api/forum/login'), true);
+	check('url: plain http elsewhere', $allowed('http://portal.example.com'), false);
+	check('url: localhost as a prefix', $allowed('http://localhost.attacker.example/api'), false);
+	check('url: 127.0.0.1 as a prefix', $allowed('http://127.0.0.1.attacker.example/api'), false);
+	check('url: loopback as user info', $allowed('http://127.0.0.1@attacker.example/api'), false);
+	check('url: no scheme', $allowed('portal.example.com'), false);
+	check('url: other scheme', $allowed('ftp://127.0.0.1/'), false);
+
 	// --- The sign-in method ---------------------------------------------------
 
 	// First sign-in with a game account: a forum account is made, then linked.

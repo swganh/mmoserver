@@ -34,10 +34,15 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "WorldManager.h"
 #include "ZoneOpcodes.h"
 #include "ZoneServer.h"
+#include "DatabaseManager/Database.h"
 #include "MessageLib/MessageLib.h"
 #include "NetworkManager/Message.h"
 #include "NetworkManager/MessageFactory.h"
 #include "Utils/utils.h"
+#include "Utils/logger.h"
+
+#include <cstdio>
+#include <string>
 
 //=============================================================================================================================
 //
@@ -192,6 +197,54 @@ void ObjectController::_handleAdminKill(uint64 targetId,Message* message,ObjectC
     {
         gMessageLib->SendSystemMessage(L"/kill: the target did not die.", player);
     }
+}
+
+//=============================================================================================================================
+//
+// setGodMode <level>: a CSR's god mode (character_csr_flags.god_level).
+// Above 0 the client shows GOD MODE, the character takes no damage and NPCs
+// don't attack it first; 0 turns it off. No level: says the current one.
+//
+
+void ObjectController::_handleSetGodMode(uint64 targetId,Message* message,ObjectControllerCmdProperties* cmdProperties)
+{
+    PlayerObject* player = dynamic_cast<PlayerObject*>(mObject);
+    if (!player)
+    {
+        return;
+    }
+    if (!player->getCsrTag())
+    {
+        gMessageLib->SendSystemMessage(L"Only CSR accounts can use /setGodMode.", player);
+        return;
+    }
+    BString args;
+    message->getStringUnicode16(args);
+    int level = -1;
+    if (args.getLength())
+    {
+        args.convert(BSTRType_ANSI);
+        if (sscanf(args.getAnsi(), "%d", &level) != 1 || level < 0 || level > 255)
+        {
+            gMessageLib->SendSystemMessage(L"[SYNTAX] /setGodMode <level> (0 turns god mode off).", player);
+            return;
+        }
+    }
+    if (level < 0)
+    {
+        gMessageLib->SendSystemMessage(std::wstring(L"God mode level ") + std::to_wstring(player->getGodLevel()) +
+                                       (player->isGod() ? L" (on)." : L" (off)."), player);
+        return;
+    }
+    player->setGodLevel(static_cast<uint8>(level));
+    mDatabase->executeSqlAsync(0, 0, "INSERT INTO %s.character_csr_flags (character_id, god_level) VALUES (%" PRIu64 ", %u)"
+                               " ON DUPLICATE KEY UPDATE god_level = VALUES(god_level)",
+                               mDatabase->galaxy(), player->getId(), static_cast<uint32>(level));
+    // The client's GOD MODE label follows the CSR tag it was sent.
+    gMessageLib->sendBaselinesPLAY_6(player, player);
+    gMessageLib->SendSystemMessage(level ? std::wstring(L"God mode on, level ") + std::to_wstring(level) + L"."
+                                         : std::wstring(L"God mode off."), player);
+    LOG(INFO) << "CSR " << player->getId() << " set god mode level " << level;
 }
 
 //=============================================================================================================================

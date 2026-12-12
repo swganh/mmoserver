@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "MissionManager.h"
+#include "FactionManager.h"
 #include "NonPersistentNpcFactory.h"
 #include "LairObject.h"
 
@@ -181,8 +182,8 @@ const char* creators[9] =
 {
     "The Office of the Governor of Naboo",
     "The Royal Security Forces",
-    "Meanmon13 Inc.",
-    "SWG: A New Hope",
+    "Galactic Pest Authority",
+    "Open Shipping Consortium",
     "The Royal Advisory Council",
     "The Portmaster of Kwilaan Starport",
     "Thanus March, Freelance Spacer",
@@ -387,91 +388,7 @@ void MissionManager::handleDatabaseJobComplete(void* ref,DatabaseResult* result)
                 continue;
             }
 
-            if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"creature")!= NULL)
-            {
-                terminalMissionLink->target= MissionTarget_Creature;
-            }
-            else
-                terminalMissionLink->target= MissionTarget_NPC;
-
-            if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"from_npc")!= NULL)
-            {
-                terminalMissionLink->giver= MissionGiver_NPC;
-            }
-            else
-                terminalMissionLink->giver = MissionGiver_NameProvided;
-
-
-
-            if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"destroy")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeDestroy;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"bounty")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeBounty;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"deliver")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeDeliver;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"dancer")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeDancer;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"escorttocreator")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeEscorttoCreator;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"escort")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeEscort;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"musician")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeMusician;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"hunting")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeHunting;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"recon")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeRecon;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"survey")!= NULL)
-            {
-                terminalMissionLink->type = MissionTypeSurvey;
-            }
-
-
-            if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"easy")!= NULL)
-            {
-                terminalMissionLink->difficulty = MissionDifficulty_Easy;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"medium")!= NULL)
-            {
-                terminalMissionLink->difficulty = MissionDifficulty_Medium;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"hard")!= NULL)
-            {
-                terminalMissionLink->difficulty = MissionDifficulty_Hard;
-            }
-
-
-            if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"rebel")!= NULL)
-            {
-                terminalMissionLink->faction = MissionFaction_Rebel;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"neutral")!= NULL)
-            {
-                terminalMissionLink->faction = MissionFaction_Neutral;
-            }
-            else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"imperial")!= NULL)
-            {
-                terminalMissionLink->faction = MissionFaction_Imperial;
-            }
-
+            _describeLink(terminalMissionLink);
 
             //do we have the terminal already in our list?
 
@@ -525,7 +442,6 @@ void MissionManager::listRequest(PlayerObject* player, uint64 terminal_id,uint8 
     strcpy(terminal_name,terminal->getName().getAnsi());
 
     int count = 0;
-    int len = strlen(terminal_name);
     MissionBag* mission_bag = dynamic_cast<MissionBag*>(player->getEquipManager()->getEquippedObject(CreatureEquipSlot_Mission));
     if(!mission_bag)
     {
@@ -541,24 +457,36 @@ void MissionManager::listRequest(PlayerObject* player, uint64 terminal_id,uint8 
         mission->setIssuingTerminal(terminal);
         mission->setRefreshCount(refresh_count);
         MissionObject* generated = NULL;
-        switch(len)
+        // By the terminal's name (its length told the kinds apart before,
+        // and terminal_mission_rebel is as long as terminal_mission_scout).
+        const std::string kind = terminal_name;
+        if (kind == "terminal_mission")
         {
-        case 16: //terminal_mission
-            generated = count < 5 ? generateDestroyMission(mission,terminal_id) : generateDeliverMission(mission);
-            break;
-        case 22: //terminal_mission_scout
+            generated = count < 5 ? generateDestroyMission(mission,terminal_id) : generateDeliverMission(mission,terminal_id);
+        }
+        else if (kind == "terminal_mission_scout")
+        {
             if (count >= 5) {
                 generated = generateReconMission(mission);
             }
-            break;
-        case 24: //terminal_mission_artisan
+        }
+        else if (kind == "terminal_mission_artisan")
+        {
             generated = count < 5 ? generateCraftingMission(mission) : generateSurveyMission(mission);
-            break;
-        case 28: //terminal_mission_entertainer
+        }
+        else if (kind == "terminal_mission_entertainer")
+        {
             generated = generateEntertainerMission(mission,count);
-            break;
-        default:
-            break;
+        }
+        else if (kind == "terminal_mission_imperial" || kind == "terminal_mission_rebel")
+        {
+            // The other side's members get nothing from it.
+            const std::string side = kind == "terminal_mission_imperial" ? "imperial" : "rebel";
+            const std::string playerSide = player->getFaction().getAnsi();
+            if (playerSide != "imperial" && playerSide != "rebel" ? true : playerSide == side)
+            {
+                generated = generateDeliverMission(mission,terminal_id);
+            }
         }
 
         // A mission that could not be generated keeps an old refresh count,
@@ -766,6 +694,13 @@ void MissionManager::missionComplete(PlayerObject* player, MissionObject* missio
     {
         bank->updateCredits(mission->getReward());
     }
+    // A faction terminal's mission pays standing too ("faction mission
+    // terminals give credits and faction points", An Empire Divided p. 380).
+    if (!mission->getFaction().empty() && gFactionManager)
+    {
+        gFactionManager->adjustStanding(player, mission->getFaction(), mission->getFactionPoints());
+        gFactionManager->addWarScore(mission->getFaction(), mission->getFactionPoints());
+    }
     else
     {
         LOG(WARNING) << "Mission complete: player " << player->getId() << " has no bank for the reward";
@@ -773,6 +708,173 @@ void MissionManager::missionComplete(PlayerObject* player, MissionObject* missio
 
     return;
 }
+//======================================================================================================================
+// A mission link's kind, difficulty, side, target and giver, from its
+// mission type's name (e.g. mission_deliver_imperial_easy).
+
+void MissionManager::_describeLink(Terminal_Mission_Link* terminalMissionLink)
+{
+    terminalMissionLink->faction = MissionFaction_Neutral;
+    terminalMissionLink->difficulty = MissionDifficulty_Easy;
+    terminalMissionLink->type = MissionTypeDestroy;
+    if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"creature")!= NULL)
+    {
+        terminalMissionLink->target= MissionTarget_Creature;
+    }
+    else
+        terminalMissionLink->target= MissionTarget_NPC;
+
+    if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"from_npc")!= NULL)
+    {
+        terminalMissionLink->giver= MissionGiver_NPC;
+    }
+    else
+        terminalMissionLink->giver = MissionGiver_NameProvided;
+
+
+
+    if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"destroy")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeDestroy;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"bounty")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeBounty;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"deliver")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeDeliver;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"dancer")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeDancer;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"escorttocreator")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeEscorttoCreator;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"escort")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeEscort;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"musician")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeMusician;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"hunting")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeHunting;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"recon")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeRecon;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"survey")!= NULL)
+    {
+        terminalMissionLink->type = MissionTypeSurvey;
+    }
+
+
+    if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"easy")!= NULL)
+    {
+        terminalMissionLink->difficulty = MissionDifficulty_Easy;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"medium")!= NULL)
+    {
+        terminalMissionLink->difficulty = MissionDifficulty_Medium;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"hard")!= NULL)
+    {
+        terminalMissionLink->difficulty = MissionDifficulty_Hard;
+    }
+
+
+    if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"rebel")!= NULL)
+    {
+        terminalMissionLink->faction = MissionFaction_Rebel;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"neutral")!= NULL)
+    {
+        terminalMissionLink->faction = MissionFaction_Neutral;
+    }
+    else if(strstr(terminalMissionLink->missiontype->stf.getAnsi(),"imperial")!= NULL)
+    {
+        terminalMissionLink->faction = MissionFaction_Imperial;
+    }
+
+
+}
+
+//======================================================================================================================
+// The missions a terminal offers: its own links (mission_terminal_mission_
+// types, which the base data has for one terminal), else those of its
+// kind, by the terminal's name (docs/FACTIONS.md, faction missions).
+
+Terminal_Type* MissionManager::_terminalMissions(uint64 terminalId)
+{
+    TerminalMap::iterator it = mTerminalMap.find(terminalId);
+    if (it != mTerminalMap.end())
+    {
+        return it->second;
+    }
+    Terminal* terminal = dynamic_cast<Terminal*>(gWorldManager->getObjectById(terminalId));
+    if (!terminal)
+    {
+        return NULL;
+    }
+    const std::string kind = terminal->getName().getAnsi();
+    std::map<std::string, Terminal_Type*>::iterator kindIt = mKindTerminals.find(kind);
+    if (kindIt != mKindTerminals.end())
+    {
+        return kindIt->second;
+    }
+    // Built on first use: the mission types whose names suit the kind.
+    Terminal_Type* type = new Terminal_Type;
+    type->id = 0;
+    std::vector<std::string> wanted;
+    const char* levels[3] = {"easy", "medium", "hard"};
+    for (const char* level : levels)
+    {
+        if (kind == "terminal_mission")
+        {
+            wanted.push_back(std::string("mission_deliver_neutral_") + level);
+            // Destroy missions only where their lairs exist (Tatooine).
+            if (gWorldManager->getZoneId() == 8)
+            {
+                wanted.push_back(std::string("mission_destroy_neutral_") + level + "_creature");
+                wanted.push_back(std::string("mission_destroy_neutral_") + level + "_npc");
+            }
+        }
+        else if (kind == "terminal_mission_imperial" || kind == "terminal_mission_rebel")
+        {
+            // Deliveries; the destroy missions (enemy depots and outposts)
+            // wait for the sides' camps to target.
+            const std::string side = kind == "terminal_mission_imperial" ? "imperial" : "rebel";
+            wanted.push_back("mission_deliver_" + side + "_" + level);
+        }
+    }
+    for (MissionMap::iterator mt = mMissionMap.begin(); mt != mMissionMap.end(); ++mt)
+    {
+        const std::string name = mt->second->stf.getAnsi();
+        if (std::find(wanted.begin(), wanted.end(), name) == wanted.end() || !mt->second->content)
+        {
+            continue;
+        }
+        Terminal_Mission_Link* link = new Terminal_Mission_Link;
+        link->id = 0;
+        link->terminal = 0;
+        link->mission_type = mt->second->id;
+        link->content = mt->second->content;
+        link->name = mt->second->nameprovided;
+        link->missiontype = mt->second;
+        _describeLink(link);
+        type->list.push_back(link);
+    }
+    LOG(INFO) << "Missions: " << type->list.size() << " mission types for " << kind << " terminals";
+    mKindTerminals[kind] = type;
+    return type;
+}
+
 //======================================================================================================================
 
 
@@ -1389,7 +1491,7 @@ void MissionManager::missionLairDestroyed(uint64 missionId, uint64 ownerId)
 
 //======================================================================================================================
 
-MissionObject* MissionManager::generateDestroyMission(MissionObject* mission, uint64 terminal)
+MissionObject* MissionManager::generateDestroyMission(MissionObject* mission, uint64 terminal_id)
 {
 
 
@@ -1398,12 +1500,8 @@ MissionObject* MissionManager::generateDestroyMission(MissionObject* mission, ui
     //find the missiondata for the respective terminal
     Terminal_Mission_Link* link = NULL;
 
-    TerminalMap::iterator terminalMapIt = mTerminalMap.find(terminal);
-    if(terminalMapIt != mTerminalMap.end())
+    if(Terminal_Type* terminal = _terminalMissions(terminal_id))
     {
-        DLOG(INFO) << "MissionManager : found the terminal";
-
-        Terminal_Type* terminal = (*terminalMapIt).second;
 
         //now get the amount of stfs and get one per chance
         uint32 amount = terminal->list.size();
@@ -1538,12 +1636,16 @@ MissionObject* MissionManager::generateDestroyMission(MissionObject* mission, ui
         mission->setCreator(mo);
         //mo = (*NameMapIt).second->name.getAnsi();
     }
-    else
+    else if (!mNameMap.empty())
     {
         uint32 selected = gRandom->getRand() % this->mNameMap.size();
 
         NameMap::iterator it = mNameMap.find(selected);
         mission->setCreator((*it).second->name.getAnsi());
+    }
+    else
+    {
+        mission->setCreator(creators[gRandom->getRand() % 9]);
     }
 
     //Difficulty
@@ -1569,26 +1671,51 @@ MissionObject* MissionManager::generateDestroyMission(MissionObject* mission, ui
 //=============================================================================
 
 
-MissionObject* MissionManager::generateDeliverMission(MissionObject* mission)
+MissionObject* MissionManager::generateDeliverMission(MissionObject* mission, uint64 terminal)
 {
     mission->setMissionType(deliver);
 
-    //TEMP
-
+    // The text: one of the terminal's delivery types (a faction terminal's
+    // own side's, docs/FACTIONS.md), else the old neutral ones.
     missionData mission_deliver_hard[2] =
     {
         {"mission/mission_deliver_neutral_hard",25},
         {"mission/mission_deliver_neutral_hard_non_persistent_from_npc",15},
     };
-
-    //Randomly choose a stf file
-    int stf_file = gRandom->getRand() % 2;
-
-    //Randomly choose a mission in that file
-    int mission_num = (gRandom->getRand() % mission_deliver_hard[stf_file].num)+1;
+    std::string stfName;
+    int mission_num = 0;
+    Terminal_Mission_Link* link = NULL;
+    if (Terminal_Type* type = terminal ? _terminalMissions(terminal) : NULL)
+    {
+        std::vector<Terminal_Mission_Link*> deliveries;
+        for (Terminal_Mission_Link* candidate : type->list)
+        {
+            if (candidate->type == MissionTypeDeliver && candidate->content)
+            {
+                deliveries.push_back(candidate);
+            }
+        }
+        if (!deliveries.empty())
+        {
+            link = deliveries[gRandom->getRand() % deliveries.size()];
+            stfName = std::string("mission/") + link->missiontype->stf.getAnsi();
+            mission_num = (gRandom->getRand() % link->content) + 1;
+        }
+    }
+    if (!link)
+    {
+        int stf_file = gRandom->getRand() % 2;
+        stfName = mission_deliver_hard[stf_file].mSTF;
+        mission_num = (gRandom->getRand() % mission_deliver_hard[stf_file].num)+1;
+    }
     mission->setNum(mission_num);
-
-    //END TEMP
+    if (link && link->faction != MissionFaction_Neutral)
+    {
+        // Standing paid on completion: per difficulty (easy 1, medium 2,
+        // hard 3) times factionMissionPoints (reconstructed).
+        mission->setFaction(link->faction == MissionFaction_Imperial ? "imperial" : "rebel",
+                            (static_cast<int32>(link->difficulty) + 1) * gFactionManager->missionPoints());
+    }
 
     ObjectSet inRangeNPCs;
 
@@ -1668,19 +1795,48 @@ MissionObject* MissionManager::generateDeliverMission(MissionObject* mission)
         }
     }
 
-    //Creator
-    mission->setCreator(creators[gRandom->getRand() % 9]);
+    //Creator: the mission text's own giver (e.g. the Imperial Security
+    // Bureau) when it has one, else one of the planet's (mission_names).
+    if (!mNameMap.empty())
+    {
+        NameMap::iterator pick = mNameMap.find(gRandom->getRand() % mNameMap.size());
+        mission->setCreator(pick != mNameMap.end() ? pick->second->name.getAnsi() : creators[gRandom->getRand() % 9]);
+    }
+    else
+    {
+        mission->setCreator(creators[gRandom->getRand() % 9]);
+    }
+    if (link)
+    {
+        sprintf(mo,"m%do",mission_num);
+        NameMap::iterator named = link->missiontype->names.find(BString(mo).getCrc());
+        if (named != link->missiontype->names.end())
+        {
+            mission->setCreator(named->second->name.getAnsi());
+        }
+        else if (link->faction != MissionFaction_Neutral)
+        {
+            // A faction mission with no giver of its own: one of its side's,
+            // as the client's faction mission files name them.
+            static const char* const kImperial[5] = {"Imperial Security Bureau", "Imperial Intelligence",
+                                                     "Imperial Army", "Imperial Navy", "COMPNOR"};
+            static const char* const kRebel[4] = {"The Alliance to Restore the Republic", "Alliance High Command",
+                                                  "Alliance Intelligence", "Alliance Procurement and Supply"};
+            mission->setCreator(link->faction == MissionFaction_Imperial ? kImperial[gRandom->getRand() % 5]
+                                                                         : kRebel[gRandom->getRand() % 4]);
+        }
+    }
 
     //Mission Title
     sprintf(mt,"m%dt",mission_num);
 
-    mission->setTitleFile(mission_deliver_hard[stf_file].mSTF);
+    mission->setTitleFile(stfName.c_str());
     mission->setTitle(mt);
 
     //Mission Description
     sprintf(md,"m%dd",mission_num);
 
-    mission->setDetailFile(mission_deliver_hard[stf_file].mSTF);
+    mission->setDetailFile(stfName.c_str());
     mission->setDetail(md);
 
     //Diffaculty

@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 ---------------------------------------------------------------------------------------
 */
 
+#include "FactionManager.h"
 #include "NPCObject.h"
 
 #include "Heightmap.h"
@@ -38,6 +39,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "Utils/rand.h"
 
 #include <cassert>
+#include <map>
 #include <cfloat>
 
 class DamageDealer
@@ -464,6 +466,31 @@ void NPCObject::updateAttackersXp(void)
     // It will give him XP if he as an individual player has done the most damage.
 
     // You will only be given XP for the weapon types you used in the group, given that the group has done the most damage.
+
+    // The civil war: each player who damaged a side's NPC earns faction
+    // standing in proportion to their share of the damage, if still around
+    // (docs/FACTIONS.md).
+    if (gFactionManager)
+    {
+        std::map<uint64, int32> damageByPlayer;
+        int64 totalDamage = 0;
+        for (DamageDealer* dealer : mDamageDealers)
+        {
+            if (dealer->mDamage > 0)
+            {
+                damageByPlayer[dealer->mPlayerId] += dealer->mDamage;
+                totalDamage += dealer->mDamage;
+            }
+        }
+        for (const auto& each : damageByPlayer)
+        {
+            PlayerObject* player = dynamic_cast<PlayerObject*>(gWorldManager->getObjectById(each.first));
+            if (player && totalDamage > 0 && this->checkRegisteredWatchers(player))
+            {
+                gFactionManager->awardKill(player, this, static_cast<float>(each.second) / static_cast<float>(totalDamage));
+            }
+        }
+    }
 
     // Start with the easy part, get the individual players that have done the most damage.
     int32 topDamageByPlayer = 0;

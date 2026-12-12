@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 ---------------------------------------------------------------------------------------
 */
 
+#include "Faction.h"
 #include "NpcManager.h"
 #include "AttackableCreature.h"
 #include "CombatManager.h"
@@ -371,8 +372,7 @@ bool NpcManager::_verifyCombatState(CreatureObject* attacker, uint64 defenderId)
 		if (PlayerObject* defenderPlayer = dynamic_cast<PlayerObject*>(defender))
 		{
 			// also return, if our target is incapacitated or dead
-			if(!playerAttacker->checkDuelList(defenderPlayer) || !defenderPlayer->checkDuelList(playerAttacker)
-			|| defenderPlayer == playerAttacker)
+			if(!playersMayFight(playerAttacker, defenderPlayer))
 			{
 				return(false);
 			}

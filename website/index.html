@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SWG Rebellion: a pre-CU Star Wars Galaxies server, rebuilt</title>
+  <meta name="description" content="SWG Rebellion brings the abandoned SWG:ANH MMOServer emulator back to life: a pre-Combat Upgrade Star Wars Galaxies server, now in public testing.">
+  <meta name="theme-color" content="#07090f">
+  <meta property="og:title" content="SWG Rebellion">
+  <meta property="og:description" content="The abandoned SWG:ANH server emulator, brought back to life. Pre-CU, open source, in public testing.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="top">
+    <div class="wrap nav__inner">
+      <a class="brand" href="#top" aria-label="SWG Rebellion, home">
+        <img src="assets/img/favicon.svg" alt="" width="28" height="28">
+        <span>SWG <strong>Rebellion</strong></span>
+      </a>
+      <nav aria-label="Sections">
+        <ul class="nav__links">
+          <li><a href="#story">Story</a></li>
+          <li><a href="#working">What works</a></li>
+          <li><a href="#gallery">Gallery</a></li>
+          <li><a href="#join">Get involved</a></li>
+        </ul>
+      </nav>
+      <div class="nav__actions">
+        <span class="pill" data-status-pill><span class="pill__dot"></span><span data-status-text>Checking…</span></span>
+        <a class="btn btn--small" data-when-online data-portal-link="/login" href="#" hidden>Sign in</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero ---------------------------------------------------------------->
+    <section class="hero">
+      <div class="hero__stars" aria-hidden="true"></div>
+      <div class="wrap hero__inner">
+        <p class="eyebrow">Pre-Combat Upgrade · Open source · Public testing</p>
+        <h1>The galaxy we lost is<br><span class="glow">coming back online.</span></h1>
+        <p class="lead">
+          SWG Rebellion revives MMOServer, the abandoned SWG:ANH server emulator,
+          to rebuild Star Wars Galaxies as it was before the Combat Upgrade:
+          crafting, creatures, cantinas and all.
+        </p>
+
+        <div class="status-card" data-status-card aria-live="polite">
+          <div class="status-card__head">
+            <span class="pill pill--large" data-status-pill><span class="pill__dot"></span><span data-status-text>Checking server…</span></span>
+            <span class="status-card__galaxy" data-galaxy-name></span>
+          </div>
+
+          <!-- Shown only while the galaxy is up. -->
+          <div class="status-card__online" data-when-online hidden>
+            <p class="status-card__players"><strong data-players>0</strong> <span data-players-label>players</span> in the galaxy</p>
+            <ul class="zones" data-zones aria-label="Planets"></ul>
+            <div class="status-card__actions">
+              <a class="btn" data-portal-link="/login" href="#">Sign in to your account</a>
+              <a class="btn btn--ghost" data-portal-link="/register" data-when-registration href="#" hidden>Create an account</a>
+            </div>
+            <p class="fine">You'll sign in on our account portal, <span data-portal-host></span>. Check that address before you type your password.</p>
+          </div>
+
+          <!-- Shown while the galaxy is down (or unreachable). -->
+          <div class="status-card__offline" data-when-offline hidden>
+            <p data-offline-message>The galaxy is offline right now. Test sessions run at set times; watch the forum for the next one.</p>
+            <div class="status-card__actions">
+              <a class="btn btn--ghost" data-forum-link href="#">Next test session on the forum</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Story --------------------------------------------------------------->
+    <section class="section" id="story">
+      <div class="wrap narrow">
+        <p class="eyebrow">Our story</p>
+        <h2>From the QA bench to the server room</h2>
+        <!-- EDIT ME: this is your story, in your words. Adjust anything that
+             isn't quite how it happened. -->
+        <p>
+          When Star Wars Galaxies went dark on 15 December 2011, a lot of us
+          weren't ready to let it go. One of the teams that refused was
+          <strong>SWG:ANH</strong> ("A New Hope"). They built
+          <strong>MMOServer</strong>, an emulator written in C++ with Lua
+          scripting, aiming at the game as it was before the Combat Upgrade.
+        </p>
+        <p>
+          I was on that project as <strong>QA</strong>. I logged in night after
+          night, broke things, wrote them up and tested the fixes. What I
+          couldn't do was write the C++ to fix them myself. Then the team moved
+          on, and MMOServer went quiet: a few commits in 2015, a handful after
+          that, then nothing.
+        </p>
+
+        <h3 class="story__h">Rebellion, take one</h3>
+        <p>
+          <em>"With an empire divided, and a new hope dead, only Rebellion
+          remains!"</em> In October 2025 I started
+          <a data-forum-topic="2" href="#">SWG:Rebellion</a> on SWG-Source, the
+          NGE-era server and client, with the plan to roll them back to
+          pre-NGE: skills instead of classes, the skills window, the old HAM
+          bars, the pre-CU character creation and tutorial.
+        </p>
+        <p>
+          A lot of it worked. The NGE roadmap system came out and a rebuilt
+          skills window went in. By November you could play
+          <a data-forum-topic="10" href="#">(almost) the full pre-CU tutorial</a>.
+          But every pre-CU system I put back was fighting a game built to work
+          without it. In June 2026, after bringing the mind pool back broke too
+          much, I wrote <a data-forum-topic="17" href="#">"So I fucked up!"</a>,
+          wiped it and started again.
+        </p>
+
+        <h3 class="story__h">Rebellion, take two</h3>
+        <p>
+          The answer was in the code I'd tested all those years ago. MMOServer
+          was built for pre-CU from day one: skills, professions, the nine-bar
+          HAM, the original tutorial. It didn't need the NGE taken out. It
+          needed finishing.
+        </p>
+        <p>
+          I still can't write C++. But I can test, and AI coding tools can
+          write code. So I <strong>vibe coded the crap out of it</strong>. The
+          AI writes the code; I bring a QA's stubbornness. Every fix goes into
+          a real client, gets tested, gets written up, and goes back if it's
+          wrong. Two months and almost 400 commits later, it's ready for more
+          testers than just me.
+        </p>
+
+        <ol class="timeline" aria-label="Project history">
+          <li><span class="timeline__when">2003</span><span>Star Wars Galaxies launches.</span></li>
+          <li><span class="timeline__when">2005</span><span>The Combat Upgrade, then the NGE, change the game for good. "Pre-CU" becomes the era people remember.</span></li>
+          <li><span class="timeline__when">2011</span><span>The servers shut down on 15 December. SWG:ANH carries on with MMOServer, with me in QA.</span></li>
+          <li><span class="timeline__when">2015</span><span>The last real activity on MMOServer. The project goes quiet.</span></li>
+          <li><span class="timeline__when">Oct 2025</span><span>SWG:Rebellion starts on SWG-Source: roadmap out, skills window back, the pre-CU tutorial.</span></li>
+          <li><span class="timeline__when">Jun 2026</span><span>The mind pool breaks too much. Wipe and rethink.</span></li>
+          <li><span class="timeline__when">Oct 2026</span><span>Rebellion moves to MMOServer: building on modern Linux, the tutorial, combat, creatures, crafting, housing, missions, a player portal, security hardened for a public server.</span></li>
+          <li class="timeline__now"><span class="timeline__when">Now</span><span>Public testing. That's where you come in.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- What works ---------------------------------------------------------->
+    <section class="section section--alt" id="working">
+      <div class="wrap">
+        <p class="eyebrow">What works today</p>
+        <h2>Tested in a real client, not just compiled</h2>
+        <p class="section__lead">
+          Everything marked <span class="tag tag--ok">Working</span> has been
+          played through on the test server. <span class="tag tag--test">Testing</span>
+          means it's built and needs players to try it.
+          <span class="tag tag--next">Next</span> is on the roadmap.
+        </p>
+
+        <div class="features">
+          <article class="feature">
+            <h3>Getting in</h3>
+            <ul>
+              <li><span class="tag tag--ok">Working</span> Account login, galaxy select, character creation</li>
+              <li><span class="tag tag--ok">Working</span> The full tutorial, through to Tatooine (or skip it)</li>
+              <li><span class="tag tag--ok">Working</span> All ten planets and the tutorial running together</li>
+              <li><span class="tag tag--ok">Working</span> Account portal: passwords, resets, your characters</li>
+            </ul>
+          </article>
+          <article class="feature">
+            <h3>Combat &amp; creatures</h3>
+            <ul>
+              <li><span class="tag tag--ok">Working</span> Specials, brawler moves, area and cone attacks</li>
+              <li><span class="tag tag--ok">Working</span> Incapacitation, death and cloning</li>
+              <li><span class="tag tag--ok">Working</span> Wounds, bleeding, battle fatigue, medic and entertainer healing</li>
+              <li><span class="tag tag--ok">Working</span> Creatures that roam, aggro, assist their pack and go home</li>
+              <li><span class="tag tag--test">Testing</span> Lairs across the planets, from the period's creature guides</li>
+            </ul>
+          </article>
+          <article class="feature">
+            <h3>Crafting &amp; economy</h3>
+            <ul>
+              <li><span class="tag tag--ok">Working</span> Surveying, sampling and rotating resources</li>
+              <li><span class="tag tag--ok">Working</span> Crafting, stations and experimentation</li>
+              <li><span class="tag tag--ok">Working</span> Harvesters and factories</li>
+              <li><span class="tag tag--ok">Working</span> Bazaar, bank, tipping and player trading</li>
+            </ul>
+          </article>
+          <article class="feature">
+            <h3>Living in the galaxy</h3>
+            <ul>
+              <li><span class="tag tag--ok">Working</span> Houses, structure terminals, guild hall placement</li>
+              <li><span class="tag tag--ok">Working</span> Destroy, deliver, recon, entertainer and crafting missions</li>
+              <li><span class="tag tag--ok">Working</span> Groups, vehicles, image design</li>
+              <li><span class="tag tag--ok">Working</span> Chat rooms, mail, friends, badges</li>
+              <li><span class="tag tag--test">Testing</span> Camps, bank item storage</li>
+            </ul>
+          </article>
+          <article class="feature">
+            <h3>Under the hood</h3>
+            <ul>
+              <li><span class="tag tag--ok">Working</span> Argon2id passwords, hardened packet and SQL handling</li>
+              <li><span class="tag tag--ok">Working</span> Runs unattended overnight, recovers from database drops</li>
+              <li><span class="tag tag--ok">Working</span> Game rules in Lua scripts, changed without a rebuild</li>
+            </ul>
+          </article>
+          <article class="feature feature--next">
+            <h3>On the roadmap</h3>
+            <ul>
+              <li><span class="tag tag--next">Next</span> Guilds and factions</li>
+              <li><span class="tag tag--next">Next</span> Pets and creature handlers</li>
+              <li><span class="tag tag--next">Next</span> More professions, fully pre-CU</li>
+              <li><span class="tag tag--next">Later</span> Jump to Lightspeed</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gallery ------------------------------------------------------------->
+    <section class="section" id="gallery">
+      <div class="wrap">
+        <p class="eyebrow">From the test server</p>
+        <h2>Screenshots</h2>
+        <!-- Add a screenshot: put it in assets/img/screenshots/ and give a
+             figure its file name and a caption. Missing files show a
+             placeholder. -->
+        <div class="gallery">
+          <figure class="shot"><img src="assets/img/screenshots/01.jpg" alt="" loading="lazy"><figcaption>Mos Eisley at dusk</figcaption></figure>
+          <figure class="shot"><img src="assets/img/screenshots/02.jpg" alt="" loading="lazy"><figcaption>Hunting womp rats outside Bestine</figcaption></figure>
+          <figure class="shot"><img src="assets/img/screenshots/03.jpg" alt="" loading="lazy"><figcaption>A crafting session</figcaption></figure>
+          <figure class="shot"><img src="assets/img/screenshots/04.jpg" alt="" loading="lazy"><figcaption>Home sweet home</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Join ---------------------------------------------------------------->
+    <section class="section section--alt" id="join">
+      <div class="wrap">
+        <p class="eyebrow">Get involved</p>
+        <h2>Help us break it</h2>
+        <div class="cards">
+          <article class="card">
+            <h3>Test</h3>
+            <p>Log in during a test session, play like you used to, and tell us what breaks. A good bug report is worth more than a line of code.</p>
+            <a class="link" data-forum-link href="#">Join the forum →</a>
+          </article>
+          <article class="card">
+            <h3>Code</h3>
+            <p>The server is open source under the GPL: C++ with Lua scripts. Pull requests, fixes and reviews are welcome.</p>
+            <a class="link" data-github-link href="#">See the code →</a>
+          </article>
+          <article class="card">
+            <h3>Remember</h3>
+            <p>Got old guides, screenshots or videos from before the CU? They help us get the details right.</p>
+            <a class="link" data-forum-link href="#">Share them on the forum →</a>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer__inner">
+      <p>SWG Rebellion is a non-profit fan project built on the open source MMOServer by the SWG:ANH team.</p>
+      <p class="fine">
+        Not affiliated with or endorsed by Lucasfilm, Disney, Sony Online
+        Entertainment or Daybreak Game Company. Star Wars Galaxies and related
+        names are trademarks of their owners. We don't distribute the game
+        client; you need your own copy.
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

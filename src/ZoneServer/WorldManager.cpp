@@ -89,6 +89,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "WorldConfig.h"
 #include "ZoneOpcodes.h"
 #include "ZoneServer.h"
+#include "FactionManager.h"
 
 using std::dynamic_pointer_cast;
 using std::shared_ptr;
@@ -700,6 +701,10 @@ bool WorldManager::_handleVariousUpdates(uint64 callTime, void* ref)
 {
     gForageManager->forageUpdate();
     gFireworkManager->Process();
+    if (gFactionManager)
+    {
+        gFactionManager->process();
+    }
     return true;
 }
 

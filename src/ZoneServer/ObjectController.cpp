@@ -433,7 +433,9 @@ bool ObjectController::_processCommandQueue()
                             ((*it).second)(mObject, target, message, cmdProperties);
 
                             auto post_event = std::make_shared<PostCommandEvent>(mObject->getId());
-                            gEventDispatcher.Deliver(post_event);
+                            // Waited for, like the pre-command event: its
+                            // listeners must not run alongside the main loop.
+                            gEventDispatcher.Deliver(post_event).wait();
                         }
                     } else {
                         // Otherwise, process the old style handler.

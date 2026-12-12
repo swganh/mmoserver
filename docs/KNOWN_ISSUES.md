@@ -13,6 +13,80 @@ with a client), or **fixed**.
 
 ## Connection and stability
 
+### 66. NPCs attack through walls (no line of sight) — terrain and buildings' outer walls done, to test; indoors open
+
+Seen Dec 2026 at Bestine: a garrison dark trooper shot a player through a
+building. The server knows no walls: a creature attacks whoever is within
+its weapon's reach. Line of sight needs the buildings' collision meshes
+(the client's .pob/.flr files, `data/navigation`), the same data as
+pathfinding; it comes with that.
+
+Stage 1, the terrain (Dec 2026, to test): a creature or NPC outdoors now
+attacks only what the ground doesn't hide (`common::TerrainHides`, from the
+heightmap: a sight line from 1.5 m above it to 1 m above the target,
+sampled every metre, hidden where the ground rises 0.5 m above the line).
+A hidden target is chased until it is seen, as near as 1.5 m. Inside
+buildings, and against buildings, it still sees everything. To test: a
+creature on the far side of a ridge or dune doesn't hit a player until it
+comes over it.
+
+Stage 2, the buildings' outer walls (Dec 2026, to test): a building's
+object template names its portal layout (.pob), and a layout's first cell
+(r0) is the outside, with a collision mesh of its walls and roof (210 of the
+269 layouts in a Publish 14 client have one; the rest are caves, dungeons
+and ships). `tools/client/building_layouts.py` writes which layout each
+template uses to `data/navigation/building_layouts.txt`; the zone reads it
+at start (`BuildingCollision`), loads a layout's walls the first time a
+building of it is near a sight line, and a line through them is blocked.
+`common::ReadPortalLayout` reads the layouts (tested on all 269). A
+building's walls are put in the world as the server puts things in its
+cells (the inverse of `Object::getWorldPosition`), so if a building's walls
+turn out turned or mirrored in game, its cells' positions are wrong in the
+same way and want the same fix. To test: a creature with a building between
+it and the player doesn't attack until it comes round it. Still open: sight
+inside and into buildings (the cells' walls), and creatures walking round
+buildings, not through them (pathfinding).
+
+Tested on the VM (Dec 2026): the list loads (336 templates) and the walls
+of the buildings round a fight load (33 near Bestine), but a dark trooper
+still shot through a wall by the capitol. Not settled which: the wall may
+be the client's own scenery (its world snapshot's statics: Bestine's arches
+and city walls aren't in the server's buildings), which nothing here knows
+of, or a building whose walls are turned (the rotation above). Parked for
+testers: target the wall (its Template), and the player's and the NPC's
+positions.
+
+### 65. The mission browser's X doesn't close it — open, client side
+
+Seen Dec 2026: the window's Exit button closes it, its title-bar X does
+not. The X sends the server nothing (the zone's only unhandled opcodes
+then were ClientInactivityMessage, 0x0F5D5325, the away flag, and the
+zone-in 0x6B9E5323 of #7), so the client handles it alone and there is
+nothing for the server to answer; it may be the Publish 14 client's own
+behaviour. Exit closes the browser.
+
+### 67. A destroyed lair comes straight back — fixed, to test
+
+Seen Dec 2026 at the womp rat lairs: a destroyed lair's replacement was
+made at once and waited only the first-spawn delay of a zone start, at
+most `Lair_First_Spawn_Max_Minutes` (0 on a test server), so it came
+straight back. The replacement now waits the lair's own respawn delay
+(Tatooine's: 5 minutes) and up to as much again.
+
+### 64. Tatooine crashed after a posture change (MessageFactory) — fixed, to test
+
+Seen Dec 2026: right after a radial use (`object_used menu_id=20`), the
+zone crashed in `MessageFactory::_processGarbageCollection` (a session
+pointer that was text), called from `PlayerObject::handlePostureUpdate` on
+the event dispatcher's thread. `ZoneServer::Process` started each tick of
+`gEventDispatcher` without waiting, so the tick's handlers (posture,
+locomotion, surveying, sampling, the peace delay) sent messages on the
+dispatcher's thread while the main loop did the same, and the
+MessageFactory is not thread-safe. Fixed: the main loop waits for the tick
+(and for a command's post-command event), so the handlers run while it is
+paused. To test: sit, stand, kneel and lie down often, survey and sample;
+no crash.
+
 ### 1. Client disconnects 20-30 seconds after entering the tutorial — not seen since #10 was fixed
 
 After loading into the tutorial and standing idle, the client is
@@ -345,7 +419,7 @@ just "[]:". The first hall's 36 stormtroopers ("Joe...") are not in the
 original tutorial, but the script does use some NPCs from the same block
 (the item room and bank room officers).
 
-### 5c. Object positions inside buildings are mirrored — open
+### 5c. Object positions inside buildings are mirrored — not a bug
 
 `Object::getWorldPosition` computes a building's contents at (-x, -z) of
 where they should be (for an unrotated building, world = (-x, y, -z)
@@ -353,10 +427,27 @@ instead of (x, y, z)). Everything inside uses the same formula, so players
 and NPCs in a building see each other, but distances between indoor and
 outdoor objects are off by up to twice the indoor offset.
 
+Measured on the VM (Dec 2026): the two Imperial mission terminals in
+Bestine's building 926472 (rotated 51 degrees), with the player standing at
+each: the client's radar read -1151, -3616 and -1159, -3625; the formula
+gives -1151, -3615 and -1161, -3626 (the server's examine says the same),
+while a plain rotation of the cell position gives -1134, -3588 or
+-1169, -3566. The formula looks mirrored but matches SWG's conventions for
+a building's cells: it is right, nothing to change.
+
 ### 5d. Sampling often yields nothing at low concentration — open
 
 Works, but needs a high concentration to return resources reliably; the
 formula in `ArtisanManager::sampleEvent` may need tuning.
+
+How it works (Dec 2026): a try succeeds with 45% plus a quarter of the
+surveying skill mod (a novice about 50%, a master about 70%); below a
+concentration of 88 - 1.12 x that chance nothing can be sampled
+(`density_below_threshold`): about 34% for a novice, 10% for a master; a
+success yields about a twentieth to a tenth of the concentration, by
+skill. The formula is the old SWGANH team's, with no source noted; players
+remember low concentrations failing often. Left as it is until a guide's
+sampling pages give the rule.
 
 ### 5a. No harvestable resources on a fresh install — fix needs testing
 
@@ -921,13 +1012,17 @@ The radial's harvest meat/hide/bone entries now hang under Harvest corpse
 variegated womp rats have no quantities yet (the 2003 table lists no
 resources), so they yield nothing. Milking is not done.
 
-### 26. Sampling into a full resource container records the wrong amount — open
+### 26. Sampling into a full resource container records the wrong amount — fixed, to test
 
 `ArtisanManager` (sampling): when a sample overflows a container of the
 same resource, the container is filled to its maximum and the rest goes in
 a new one, but the database update writes the overflowing total, not the
 maximum, so the container holds more than it can after a reload. Found
 while writing the scout harvest, which does not share the bug.
+
+Fixed (Dec 2026): the update writes the maximum. To test: sample into a
+container near full (the frog's resources), relog: the full one shows its
+maximum and the rest is in a new container.
 
 ### 27. Items can't be put in the bank — fixed
 
@@ -1414,7 +1509,7 @@ look like the host (#40), so long runs wait for a separate machine
 On the VM (Nov 2026), all the servers then ran about 19 hours, idle and
 with a client connecting, without a crash.
 
-### 43. Camps have no terminal, and their layout and chair look wrong — terminal fixed, needs testing; layout open
+### 43. Camps have no terminal, and their layout and chair look wrong — basic and improved camps done; the larger camps parked for players' input
 
 Found in the step 2 test pass (T39, Nov 2026): a basic camp placed with
 its tent, torches, decorative campfire and chair, but no camp terminal,
@@ -1450,6 +1545,80 @@ request now; confirmed on the VM: the owner gets Disband, a guest doesn't. Layou
 and furniture; the server adds only the basic camp's campfire and chair
 (item rows), which may double what the POI already has. Still open.
 
+Placed on the VM (Dec 2026): the client's pieces (tent, two torches, cot,
+pots) were together, but the campfire and chair stood well apart from
+them. The POI has no appearance of its own: its
+`clientdata/poi/shared_scout_camp_s0.cdf` places the cot, two kitchen pots,
+a portable stove, the tent and two camp lights at offsets from the camp
+(listed in migration 111), so the fire and chair don't double anything.
+Two faults put ours elsewhere: the camp was sent turned by (0, 1, 0, 1),
+not a unit quaternion, which turns the client's pieces while our rows are
+plain world offsets; and each item took the player's facing. The camp is
+now unturned, items keep their row's facing, and migration 111 puts the
+basic camp's fire, chair and control panel among the client's pieces,
+matching a 2003 screenshot of a basic camp (the swganh wiki's Camping
+(Skill Modifier) page; RECONSTRUCTED spots). To test: a basic camp has its
+fire in front of the tent by the pots, the chair facing it. The other
+camps' control panels (2, 0, 3) are offsets in the same frame now and may
+need moving once each camp is seen.
+Placed on the VM: the frame was right (each piece at its offset), but the
+cot's far end ran into the fire; the .cdf's yaw turns the other way from
+the one assumed. Migration 112 moves the fire to (0.8, 1.5), between the
+pots and the back light, and the chair behind it facing it.
+Placed again: the cot is longer than allowed for and still touched the
+fire. Migration 113 puts the fire at the camp's front (-0.3, -0.5), the
+chair to its right facing it and the control panel further out (-2.5, -1.0).
+Placed again: the fire and chair looked right; the panel stood too far out
+(in a 2005 screenshot it is just in front of the tent). Migration 114 puts
+it at (2.3, 0.3), before the tent's door.
+It stood against the tent's wall; migration 115 puts it where the tester
+stood in game, (2.1, 1.3), turned toward the fire.
+Confirmed on the VM: the basic camp looks right. Sitting in its chair put
+the player on the ground at the chair, facing as before: `/sitServer` with a
+chair moved the player there but never set the chair state
+(`CreatureState_SittingOnChair`, by which the client seats a player in a
+chair) nor turned the player. It now sets the state and gives the player
+the chair's facing (the chair found at the position the client sends). To
+test: sitting in a camp chair seats the player in it, facing the fire.
+
+The other camps (Dec 2026): the improved camp's own pieces were right, but
+it had no fire (only the basic camp had a campfire row). From the five
+camps' .cdf files (listed in migration 116), migration 116 gives the
+Elite, Improved, Luxury and multi camps a campfire at the clear ground
+nearest each camp's centre (the improved camp's where its four chairs face)
+and moves every camp's control panel clear of the furniture, facing the
+fire. The Quality camp has its own cooking fire (a roasting spit) and gets
+none. The chairs settle the .cdf's yaw: facing (sin h, cos h). To test:
+each camp has its fire among its pieces and its panel clear of them.
+Placed on the VM: the improved camp looked right, but its chairs couldn't
+be selected or sat on: they are the .cdf's, drawn by the client with no
+server object. Migration 117 puts a server chair (camp_chair_s2) on each of
+the four, at the .cdf's position and yaw. No other camp's .cdf has chairs.
+The Elite camp's fire was off; migration 118 puts it where the tester stood
+in game, (3.0, -0.2), and its control panel beside it.
+
+The camp deeds and the camps' names didn't match (structure_deed_data
+against structure_type_data). Ordered by the skill each kit needs, the kits
+place the layouts in order (Basic s0, Multi s1, Improved s2, Quality s3,
+Elite s4, Luxury s5), and the wiki's High Quality, Field Base and High Tech
+Field Base screenshots match s3, s4 and s5: the deeds were right, four
+names (shown on the control panel) were not. Migration 119 fixes the names
+and adds what the screenshots show and the .cdf files lack: six folding
+chairs round the High Quality camp's fire, and four white chairs round each
+of the High Tech camp's two tables with a campfire near them (its roasting
+spit stands well away). The Field Base screenshot shows no fire; migration
+116 gave its camp one, kept unless it looks wrong.
+
+Parked (Dec 2026). Confirmed on the VM: the basic camp (fire, chair,
+control panel at spots chosen in game) and the improved camp. The larger
+camps' own pieces come from the client and are right, but where the server's
+fire, chairs and panel go in them rests on a few period screenshots, and the
+tester has no memory of those camps. To revisit with players who camped
+pre-CU: for each camp, stand where a piece belongs and read the client's
+debug window (Player World), as was done for the basic camp. Also seen: the
+multi camp's panel is named "Multipersonal Camp Kit" (`item_n:camp_multi`,
+the kit's name; `camp.stf` may have no name for the camp itself).
+
 The Tatooine guild hall (T32) placed with no guild terminal; the generic
 one (after #48) has a Guild Management Terminal. Guilds themselves aren't
 built (roadmap step 7), so the terminal does nothing yet.
@@ -1478,13 +1647,18 @@ The instrument's default attributes in the database are placeholders:
 condition "###/###" and an owner of "Players Name here (Needs code)". Small
 data to fix with a migration.
 
-### 47. A musician doesn't hear their own music — open
+### 47. A musician doesn't hear their own music — fixed
 
 Found in the step 2 test pass (Nov 2026): playing the Nalargon, the
 musician's own client plays no music; another character listening hears
 it. Pre-CU, the performer heard their own performance. Most likely the
 performer's own client isn't sent what the listeners get (the performance
 id, or listening to themselves). To look at.
+
+Fixed (Dec 2026): the client plays a performance's music only for those
+listening to the performer; starting a dance set the dancer listening to
+themselves, starting music didn't. It does now. To test: play an
+instrument; you hear it, and so does a listener. Confirmed on the VM (Dec 2026).
 
 ### 48. A generic guild hall wasn't placed, and its lots were lost — fixed
 
@@ -1721,6 +1895,13 @@ about 30 m.
 
 Confirmed on the VM (Nov 2026): the range seemed right.
 
+
+Later (Nov 2026): krayts still took a while to notice a player, at 32 m. An
+aggressive creature's attack range now grows with its level above 40, half
+a metre a level, to 64 m: the krayts (levels 120-300) and the 5 other
+aggressive creatures above level 103 attack at 64 m, the 76 between levels
+41 and 103 at 32-63 m, the 375 up to level 40 at 32 m as before.
+Reconstructed; `creature_attack_range` still overrides it.
 ### 56. A level 275 krayt dragon hit for 1 — fixed
 
 Seen at the Krayt Graveyard (Nov 2026): six minutes of combat with a canyon
@@ -1732,7 +1913,7 @@ as a decimal and rounded. To test: a krayt kills a player in a few hits.
 
 Confirmed on the VM (Nov 2026): a juvenile canyon krayt killed the player.
 
-### 62. A looted corpse stays its full 3-5 minutes — open, with looting
+### 62. A looted corpse stays its full 3-5 minutes — loot added, confirmed
 
 Seen at Fort Tusken (Nov 2026): a creature's corpse lies 3-5 minutes after
 its death however it was looted (CreatureObject::die,
@@ -1741,6 +1922,31 @@ went, so the fort's next wave came minutes late. The waves are fixed: a
 lair in waves counts a death when it happens. Left for the looting work:
 pre-CU, a corpse looted empty went soon after; ours should too, so the
 area clears and lairs that replace their creatures do so sooner.
+
+Checked (Dec 2026): a corpse looted empty already goes 30 seconds later
+(the loot radial, loot all, the last item taken from its window); only an
+unlooted one stays 3-5 minutes. The kills at Fort Tusken were probably
+CSR /kills, never looted.
+
+Loot added (Dec 2026, migration 110, `tools/reference/loot_sql.py`, the
+`LootManager`): on death a creature's rules roll items from their pools
+into its corpse as temporary items (the unused `NonPersistentItemFactory`,
+its query fixed); looting one makes the real item. The items are the
+client's loot templates (`object/tangible/loot`, read by
+`tools/client/loot_templates.py`): humanoid NPCs drop junk (broken tools,
+odds and ends) and loot-kit parts (Publish 11.3); krayt dragons their
+bones and skulls; voritors, thunes and bols their skulls; Gungans their
+lances and signets; Jawas their beads. The sources name what dropped, not
+how often: the pools and chances are RECONSTRUCTED (`loot_pool_items`,
+`loot_rules`). Credits stay 10-34. To test: kill humanoid NPCs (the
+Bestine troopers, bandits) and look in their corpses; loot an item.
+
+Confirmed on the VM (Dec 2026, Bestine troopers): items in the corpse with
+the client's names and descriptions, dragged into the inventory. Getting
+there fixed three faults of the never-used `NonPersistentItemFactory`
+path: the item came without a parent, was handed to the wrong
+`handleObjectReady` overload (dropped), and was placed in the world
+through the corpse's unregistered inventory (a crash).
 
 ### 61. The vesp lair shows the default appearance box — fixed, to test
 
@@ -1765,7 +1971,7 @@ paired by position (the book's XP by level confirms it), and corrected in
 23 creatures (Dathomir 15, Endor 6, Tatooine 2) and their lairs' XP. The
 other pages have one table each and were not affected.
 
-### 59. Lairs are placed in water — open, low
+### 59. Lairs are placed in water — fixed
 
 Seen on Corellia (Nov 2026): a vynock lair and its vynocks in a lake. A
 random lair's spot is tested against the city bands and the no-build
@@ -1774,6 +1980,36 @@ and rivers are in the client's terrain files (.trn water layers). To do:
 read the planets' water from the terrain files (or their water heights)
 and reject spots under water.
 
+
+Fixed (Nov 2026): the heightmaps carry a water bit (0x8000 of each
+height, which the height reads strip); `Heightmap::isWater` reads it, and
+a lair placed at random (lairs, camps, points of interest, battles) tries
+another spot when it lands in water. The cache's own water test checked
+0x80000, which a 16-bit height never has; it now counts the water points
+and logs "Heightmap: N cached points under water" at start. If N is 0 the
+heightmap files have no water bit and lairs can still land in water. To
+test: no lair or camp in Corellia's lakes.
+
+Seen again on Naboo (Dec 2026, about 5050, -6040): gnorts and large chubas
+in a pond (the chubas, small, out of sight under the water), with the
+heightmap's water in (17 million points). Their wander and home spots were
+on land, but a creature walks in a straight line, through the pond between
+them. Fixed: the walk itself is tested too (`walkCrossesWater`, every 2 m);
+a creature already in water may walk straight out. To test: no creature
+wading into that pond on its own (one chasing a player still follows them).
+
+The real cause (Dec 2026): the server read the heightmaps wrong. Checked
+on Naboo's and Tatooine's files (`tools/heightmaps/water_map.py`): each
+point is a signed 16-bit height in tenths of a metre; one of 0 or more keeps
+its low 14 bits and marks water (lakes, rivers, swamps) with 0x4000; a
+negative one is below sea level (Naboo's seas; Tatooine's few dry
+hollows). The old water test took 0x8000, so only below-sea-level ground
+counted as water (the 17 million points) and no lake or swamp did; the
+height cache read a 0x4000 point as -1,636 m, so creatures in Naboo's
+swamps sank out of sight; the one-off height reads turned below-sea-level
+ground into +1,638 m. Fixed: `Heightmap::decodeHeight` and `decodeWater`
+(the sea counts as water on every planet but Tatooine). The old survey
+code (`ArtisanManager`, water resources) already took 0x4000 as water.
 ### 58. NPC camps crashed the zone at start — fixed
 
 Seen on the first start with migration 053 (Nov 2026): the Tatooine zone
@@ -1789,7 +2025,7 @@ level, its legs in the hillside. The server sends only a creature's
 position and heading; how the model sits on the ground is the client's. To
 look at later, if anything the server sends can change it.
 
-### 54. A creature's special attack shows its animation without sound — open
+### 54. A creature's special attack shows its animation without sound — fixed for most creatures; krayt open
 
 Seen with #51: the krayt's roar animation played without its sound. The
 roar is its attack: the server sends a combat action with the animation
@@ -1813,6 +2049,44 @@ and since onlookers get their own copy of the spam (Nov 2026) a creature's
 hits show in the log. What is left is the attack itself: one generic
 `creature_attack_light` for every creature, which plays an animation but
 not the creature's own attack sound.
+
+Tried on the VM (Nov 2026): creatures fought with the player's bare hands
+(`unarmed_default_player`); they now have the client's creature weapon
+(`object/weapon/creature/shared_creature_default_weapon.iff`, on the base
+creature weapon with its `weaponEffect` and `attackType`), closer to the
+original game, but the creature is still silent: the sounds heard were the
+player's own (`afflicted_rodian_m_hit`, `_hurt`, as a Rodian is hit).
+Sending hard hits as `creature_attack_medium` changed nothing either, and
+was reverted.
+
+Found from the client's files (Dec 2026, to retest). The client plays a
+creature's attack sound from an event in its attack animation, mapped by
+the creature's `.cdf` (`attacklight` to `cr_<creature>_attack_lgt`). The
+chain, for a combat action from the server:
+- `combat/combat_manager.iff` has `creature_attack_light`: the attacker
+  plays the action `attack_light` (`playback/play_2_face.pst`).
+- `appearance/ash/creature_base.ash`, in its combat state, maps
+  `attack_light` to `cbt_stand_combat_attack_light` (standing) or
+  `add_cbt_attack_add` (moving), and `attack_ranged` to `cbt_attack_ranged`.
+- The creature's `.lat` names the files: the rat's light attack
+  (`rat_cbt_stand_combat_attack_light.ans`) has `event_attacklight`, its
+  ranged attack (`rat_cbt_attack_ranged.ans`) only `fire1`.
+On the VM every creature played its ranged attack (a rat played
+`rat_cbt_attack_ranged`), so it made no attack sound. Both weapons tried
+were the reason: the player's bare hands derive from the creature default
+weapon, which derives from `object/weapon/base/shared_base_weapon.iff`
+(game object type 0x20000, weapon; effect `bolt`). Neither sets a melee
+type. The melee templates do: `object/weapon/melee/base/shared_base_melee.iff`
+is 0x20001 (melee), and a knife base 0x20007 (melee 1h); all of them inherit
+attack type 1 from the base, so that field is not what decides it.
+Creatures now fight with the melee base (no appearance, as the base).
+To test: a rat or a krayt plays its light attack and its attack sound.
+Retested on the VM (Dec 2026): rats attack with their light attack and are
+heard. The krayt needs more looking at. Its light attack
+(`lizard_giant_cbt_stand_combat_attack_light.ans`) and its moving attack
+(`lizard_giant_cbt_attack_add.ans`) both carry `event_attacklight`, and the
+canyon krayt's `.cdf` maps it to `cr_canyon_krayt_dragon_attack_lgt.snd`;
+it may be a client fault.
 
 ### 24. A cloned player stays a corpse — fixed
 

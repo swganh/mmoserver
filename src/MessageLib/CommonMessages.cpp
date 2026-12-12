@@ -1021,8 +1021,8 @@ bool MessageLib::sendCharacterSheetResponse(PlayerObject* playerObject)
     else
         mMessageFactory->addUint32(playerObject->getFaction().getCrc());
 
-    // Faction State see wiki for details
-    mMessageFactory->addUint32(0);
+    // Faction status: on leave, covert, overt (docs/FACTIONS.md).
+    mMessageFactory->addUint32(playerObject->getFactionStatus());
 
     (playerObject->getClient())->SendChannelA(mMessageFactory->EndMessage(),playerObject->getAccountId(),CR_Client,5);
 

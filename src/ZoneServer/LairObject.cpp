@@ -26,6 +26,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "LairObject.h"
+
+#include <set>
+#include "Heightmap.h"
 #include "StructureManager.h"
 #include "MissionManager.h"
 #include "AttackableCreature.h"
@@ -57,6 +60,10 @@ static int64 gLairSpawnCounter = 0;
 static int64 gLairDeathCounter = 0;
 
 //=============================================================================
+
+// The lair types whose next lair replaces a destroyed one (respawn delay,
+// not the first-spawn delay).
+static std::multiset<uint64> sRespawningLairs;
 
 LairObject::LairObject(uint64 templateId) : AttackableStaticNpc()
     , mLairState(State_LairUnspawned)
@@ -581,6 +588,10 @@ void LairObject::killEvent(void)
         uint64 npcNewId = gWorldManager->getRandomNpNpcIdSequence();
         if (npcNewId != 0)
         {
+            // The replacement waits the lair's respawn delay, not the
+            // first-spawn delay of a zone start (which a test server sets
+            // to 0, so destroyed lairs came straight back).
+            sRespawningLairs.insert(mLairsTypeId);
             // Let's put this sucker into play again.
             NonPersistentNpcFactory::Instance()->requestLairObject(NpcManager::Instance(), mLairsTypeId, npcNewId);
         }
@@ -654,11 +665,18 @@ void LairObject::respawn(void)
             // (Fort Tusken, a stronghold): no no-build or band test.
             const bool atPoi = this->hasInternalAttribute("lair_at_poi")
                 && this->getInternalAttribute<std::string>("lair_at_poi") != "0";
-            const int attempts = atPoi ? 1 : 100;
+            // Not in water (KNOWN_ISSUES #59: a vynock lair in a Corellia lake),
+            // as the heightmap's water bit has it; a point of interest's spawn
+            // keeps no other test, so it has fewer tries.
+            const int attempts = atPoi ? 20 : 100;
             for (int attempt = 0; attempt < attempts; ++attempt)
             {
                 this->mPosition.x = position.x + (gRandom->getRand() % (int32)(xWidth+1));
                 this->mPosition.z = position.z + (gRandom->getRand() % (int32)(zHeight+1));
+                if (gHeightmap && gHeightmap->isWater(this->mPosition.x, this->mPosition.z) && attempt < attempts - 1)
+                {
+                    continue;
+                }
                 if (atPoi)
                 {
                     break;
@@ -882,6 +900,14 @@ void LairObject::respawn(void)
         // straight away, for testing (docs/SPAWNS.md).
         uint64 firstSpawnMaxMs = (uint64)gWorldConfig->getConfiguration<uint32>("Lair_First_Spawn_Max_Minutes", (uint32)5) * 60 * 1000;
         uint64 initialBase = std::min<uint64>(this->getRespawnDelay(), firstSpawnMaxMs);
+        std::multiset<uint64>::iterator respawning = sRespawningLairs.find(mLairsTypeId);
+        if (respawning != sRespawningLairs.end())
+        {
+            sRespawningLairs.erase(respawning);
+            // A destroyed lair's replacement: its respawn delay, and up to as
+            // much again.
+            initialBase = this->getRespawnDelay();
+        }
         this->mInitialSpawnDelay = (int64)initialBase + (int64)(((uint64)gRandom->getRand() * 1000) % (initialBase + 1));
         if (this->isMissionLair())
         {

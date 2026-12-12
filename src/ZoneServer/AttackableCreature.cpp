@@ -26,6 +26,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "ZoneServer/AttackableCreature.h"
+#include "ZoneServer/Faction.h"
+#include "Common/LineOfSight.h"
+#include "ZoneServer/BuildingCollision.h"
 #include <algorithm>
 #include <sstream>
 
@@ -44,6 +47,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "ZoneServer/CellObject.h"
 #include "ZoneServer/ContainerManager.h"
+#include "ZoneServer/Heightmap.h"
 #include "ZoneServer/Inventory.h"
 #include "ZoneServer/LairObject.h"
 #include "ZoneServer/NpcManager.h"
@@ -119,7 +123,11 @@ void AttackableCreature::prepareCustomRadialMenu(CreatureObject* creatureObject,
             mRadialMenu->addItem(2,1,radId_loot,radAction_ObjCallback, "@ui_radial:loot");
 
             //Harvesting of Corpse :D
-            if(creatureObject->checkSkill(31) && this->allowedToLoot(creatureObject->getId(), creatureObject->getGroupId()))
+            // Only a body with something to harvest (an animal's meat, hide or
+            // bone; not a trooper), and only once.
+            const bool harvestable = (this->hasAttribute("res_meat") || this->hasAttribute("res_hide") || this->hasAttribute("res_bone"))
+                && !this->isHarvested();
+            if(harvestable && creatureObject->checkSkill(31) && this->allowedToLoot(creatureObject->getId(), creatureObject->getGroupId()))
             {
                 mRadialMenu->addItem(4,0,radId_serverHarvestCorpse, radAction_ObjCallback, "@sui:harvest_corpse");
 
@@ -521,7 +529,8 @@ bool AttackableCreature::isTargetWithinWeaponRange(void) const
     bool inRange = false;
     if (CreatureObject* targetCreature = dynamic_cast<CreatureObject*>(this->getTarget()))
     {
-        inRange = gWorldManager->objectsInRange(this->getId(), targetCreature->getId(), this->getWeaponMaxRange());
+        inRange = gWorldManager->objectsInRange(this->getId(), targetCreature->getId(), this->getWeaponMaxRange())
+                  && _canSee(targetCreature);
     }
     /*
     if (inRange)
@@ -748,6 +757,17 @@ void AttackableCreature::_think(void)
         }
     }
 
+    // The civil war: a side's NPCs attack the other side's members, covert
+    // or overt, who come as close (docs/FACTIONS.md).
+    if (mCombatState != State_CombatReady && common::IsFactionMember(getFaction().getAnsi()))
+    {
+        if (PlayerObject* enemy = _nearestPlayer(getAttackRange(), false, true))
+        {
+            _startFight(enemy->getId());
+            return;
+        }
+    }
+
     bool playersNear = _nearestPlayer(noticeRange(), true) != NULL;
 
     // A battle: attack the nearest enemy (lair_enemies) in sight, while
@@ -785,7 +805,7 @@ void AttackableCreature::_think(void)
     }
 }
 
-PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnored)
+PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnored, bool factionEnemiesOnly)
 {
     ObjectSet inRange;
     gSpatialIndexManager->getObjectsInRange(this, &inRange, ObjType_Player, range, true);
@@ -796,7 +816,8 @@ PlayerObject* AttackableCreature::_nearestPlayer(float range, bool includeIgnore
     {
         PlayerObject* player = dynamic_cast<PlayerObject*>(*it);
         if (!player || !player->isConnected() || player->isDead() || player->isIncapacitated()
-                || (player->isIgnoredByNpcs() && !includeIgnored) || !_sameBuilding(player))
+                || ((player->isIgnoredByNpcs() || player->isGod()) && !includeIgnored) || !_sameBuilding(player)
+                || (factionEnemiesOnly && !areFactionEnemies(this, player)))
         {
             continue;
         }
@@ -832,7 +853,7 @@ AttackableCreature* AttackableCreature::_nearestEnemy(float range)
             continue;
         }
         float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
-        if (distance <= nearestDistance)
+        if (distance <= nearestDistance && _canSee(other))
         {
             nearest = other;
             nearestDistance = distance;
@@ -927,7 +948,7 @@ void AttackableCreature::assistPack(uint64 targetId)
     // A CSR ignored by NPCs fights only what it attacks.
     if (PlayerObject* player = dynamic_cast<PlayerObject*>(target))
     {
-        if (player->isIgnoredByNpcs())
+        if (player->isIgnoredByNpcs() || player->isGod())
         {
             return;
         }
@@ -999,7 +1020,34 @@ bool AttackableCreature::_sameBuilding(const Object* other) const
 
 bool AttackableCreature::_inReach(CreatureObject* other) const
 {
-    return glm::distance(getWorldPosition(), other->getWorldPosition()) <= getWeaponMaxRange();
+    return glm::distance(getWorldPosition(), other->getWorldPosition()) <= getWeaponMaxRange()
+           && _canSee(other);
+}
+
+// Line of sight outdoors (KNOWN_ISSUES #66): a hill or ridge between them
+// (the heightmap), or a building's outer walls (BuildingCollision), hides
+// the other. Both must be outdoors; inside buildings nothing is known yet,
+// so it sees. Eyes and the aim point are a
+// little above the ground at each end.
+bool AttackableCreature::_canSee(const CreatureObject* other) const
+{
+    if (!other || getParentId() != 0 || other->getParentId() != 0)
+    {
+        return true;
+    }
+    const float kEyeHeight = 1.5f;
+    const float kAimHeight = 1.0f;
+    common::SightPoint eye {mPosition.x, mPosition.y + kEyeHeight, mPosition.z};
+    common::SightPoint aim {other->mPosition.x, other->mPosition.y + kAimHeight, other->mPosition.z};
+    // The terrain only with a heightmap (heightmaps are optional); the
+    // buildings either way.
+    if (Heightmap::isHeightmapCacheAvaliable()
+            && common::TerrainHides(eye, aim, [](float x, float z) { return gHeightmap->getCachedHeight(x, z); }))
+    {
+        return false;
+    }
+    // A building's outer walls (KNOWN_ISSUES #66, stage 2).
+    return !gBuildingCollision->blocksSight(glm::vec3(eye.x, eye.y, eye.z), glm::vec3(aim.x, aim.y, aim.z));
 }
 
 // The nearest creature or player it can reach now: one already fighting it
@@ -1016,7 +1064,7 @@ CreatureObject* AttackableCreature::_nearestReachable(void)
             continue;
         }
         float distance = glm::distance(getWorldPosition(), other->getWorldPosition());
-        if (distance <= nearestDistance)
+        if (distance <= nearestDistance && _canSee(other))
         {
             nearest = other;
             nearestDistance = distance;
@@ -1099,16 +1147,24 @@ void AttackableCreature::_chase(void)
     setDirection(toTarget.x, toTarget.z);
 
     // Close enough to strike: stay, a little short of the weapon's reach.
+    // Not while a hill hides the target: it comes on until it can see it
+    // (KNOWN_ISSUES #66), up to close quarters.
     float reach = getWeaponMaxRange();
-    if (distance <= reach * 0.9f)
+    bool seen = _canSee(target);
+    if (distance <= reach * 0.9f && seen)
     {
         return;
     }
     float speed = getStalkerSpeed() > 0 ? getStalkerSpeed() : kChaseSpeed;
     float step = speed * activeDefaultPeriodTime / 1000.0f;
-    if (step > distance - reach * 0.75f)
+    float stopAt = seen ? reach * 0.75f : 1.5f;
+    if (step > distance - stopAt)
     {
-        step = distance - reach * 0.75f;
+        step = distance - stopAt;
+    }
+    if (step <= 0.0f)
+    {
+        return;
     }
     glm::vec3 position = mPosition + toTarget * (step / distance);
 
@@ -1473,6 +1529,30 @@ void AttackableCreature::setupStalking(uint64 updatePeriodTime)
 //	Setup a new roaming sequence.
 //
 
+namespace {
+// Whether the straight walk from one spot to another crosses water (the
+// heightmap's water bit, sampled every 2 m): a creature walks in a line, so
+// two spots on land can have a pond between them (KNOWN_ISSUES #59).
+bool walkCrossesWater(const glm::vec3& from, const glm::vec3& to)
+{
+    if (!gHeightmap)
+    {
+        return false;
+    }
+    const float length = glm::distance(glm::vec2(from.x, from.z), glm::vec2(to.x, to.z));
+    const uint32 samples = static_cast<uint32>(length / 2.0f) + 1;
+    for (uint32 i = 1; i <= samples; ++i)
+    {
+        const float t = static_cast<float>(i) / static_cast<float>(samples);
+        if (gHeightmap->isWater(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+}
+
 void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
 {
     //We can't setup roaming on the tutorial! (NO HEIGHTMAP!)
@@ -1496,6 +1576,21 @@ void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
         enableHoming();
         SetReadyDelay(1);	// Want to start the homing asap.
         destination = getRandomPosition(getHomePosition(), 2*maxRangeX, 2*maxRangeZ);
+
+        // Not into water on the way home either (KNOWN_ISSUES #59); home
+        // itself was checked when the creature spawned.
+        // A creature already in water (it chased someone in) just heads home.
+        const bool inWater = gHeightmap && gHeightmap->isWater(mPosition.x, mPosition.z);
+        for (uint32 tries = 0; gHeightmap && (gHeightmap->isWater(destination.x, destination.z)
+                || (!inWater && walkCrossesWater(mPosition, destination))); tries++)
+        {
+            if (tries >= 100)
+            {
+                destination = getHomePosition();
+                break;
+            }
+            destination = getRandomPosition(getHomePosition(), 2*maxRangeX, 2*maxRangeZ);
+        }
     }
     else
     {
@@ -1504,8 +1599,14 @@ void AttackableCreature::setupRoaming(int32 maxRangeX, int32 maxRangeZ)
         destination2.x = destination.x;
         destination2.y = destination.z;
 
+        // Not into water (KNOWN_ISSUES #59): a lair on a shore sent its
+        // creatures wandering into the lake.
         uint32 sentinel = 0;
-        while (glm::distance(homePosition, destination2) > getRoamingDistanceMax())
+        // Nor across it on the way, unless already in it (then out to land).
+        const bool inWater = gHeightmap && gHeightmap->isWater(mPosition.x, mPosition.z);
+        while (glm::distance(homePosition, destination2) > getRoamingDistanceMax()
+                || (gHeightmap && gHeightmap->isWater(destination.x, destination.z))
+                || (!inWater && walkCrossesWater(mPosition, destination)))
         {
             destination = getRandomPosition(mPosition, 2*maxRangeX, 2*maxRangeZ);
             destination2.x = destination.x;
@@ -1780,8 +1881,18 @@ void AttackableCreature::respawn(void)
     float maxSpawnDistance = parent->getMaxSpawnDistance();
     if (static_cast<int32>(maxSpawnDistance + maxSpawnDistance) > 0)
     {
-        position.x = (position.x - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
-        position.z = (position.z - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
+        // A spot around the lair, on land if there is one (a lair on a shore
+        // spawned its creatures in the lake, KNOWN_ISSUES #59).
+        const glm::vec3 centre = position;
+        for (int attempt = 0; attempt < 10; ++attempt)
+        {
+            position.x = (centre.x - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
+            position.z = (centre.z - maxSpawnDistance) + (float)(gRandom->getRand() % (int32)(maxSpawnDistance + maxSpawnDistance));
+            if (this->getParentId() != 0 || !gHeightmap || !gHeightmap->isWater(position.x, position.z))
+            {
+                break;
+            }
+        }
 
         // Give them a random dir.
         this->setRandomDirection();
@@ -1978,8 +2089,16 @@ void AttackableCreature::respawn(void)
             // An aggressive creature attacks a player who comes this close.
             // Reconstructed (no source gives it; was 15 m, which let a
             // player stand beside a krayt dragon): half the 64 m at which a
-            // creature notices players. creature_attack_range overrides it.
-            this->setAttackRange(32.0);
+            // creature notices players, and further for the great beasts
+            // seen from afar: half a metre a level above 40, to 64 m (a
+            // krayt dragon at level 100 or more; at 32 m it took a while to
+            // notice a player). creature_attack_range overrides it.
+            float attackRange = 32.0f;
+            if (getCL() > 40)
+            {
+                attackRange = std::min(64.0f, 32.0f + 0.5f * static_cast<float>(getCL() - 40));
+            }
+            this->setAttackRange(attackRange);
         }
     }
 

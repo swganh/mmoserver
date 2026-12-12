@@ -1532,7 +1532,7 @@ bool MessageLib::sendGenericIntResponse(uint32 value,uint8 counter,PlayerObject*
 // combat spam
 //
 
-void MessageLib::sendCombatSpam(Object* attacker,Object* defender,int32 damage,BString stfFile,BString stfVar,Item* item,uint8 colorFlag,BString customText)
+void MessageLib::sendCombatSpam(Object* attacker,Object* defender,int32 damage,BString stfFile,BString stfVar,Item* item,uint8 colorFlag,BString customText, bool toSelf)
 {
     mMessageFactory->StartMessage();
     mMessageFactory->addUint32(opObjControllerMessage);
@@ -1567,7 +1567,7 @@ void MessageLib::sendCombatSpam(Object* attacker,Object* defender,int32 damage,B
     // The client shows combat spam only when it is addressed to the player's
     // own object: each player in range gets a copy addressed to it, so the
     // one attacked sees what attacks it, not only what it attacks.
-    _sendToInRangeUnreliableAddressed(newMessage,attacker,5);
+    _sendToInRangeUnreliableAddressed(newMessage,attacker,5,toSelf,(defender && defender != attacker) ? defender : NULL);
 
     /*
         PlayerObjectSet* inRangePlayers	= attacker->getKnownPlayers();

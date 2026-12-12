@@ -351,6 +351,9 @@ private:
     void	_handleSitServer(uint64 targetId,Message* message,ObjectControllerCmdProperties* cmdProperties);
     void	_handleStand(uint64 targetId,Message* message,ObjectControllerCmdProperties* cmdProperties);
     void	_handleKneel(uint64 targetId,Message* message,ObjectControllerCmdProperties* cmdProperties);
+    // The civil war (OCFactionHandlers.cpp).
+    void	_handleGcwStatus(uint64 targetId,Message* message,ObjectControllerCmdProperties* cmdProperties);
+    void	_handleSetGodMode(uint64 targetId,Message* message,ObjectControllerCmdProperties* cmdProperties);
     void	_handleProne(uint64 targetId,Message* message,ObjectControllerCmdProperties* cmdProperties);
     // logout
     void	_handleClientLogout(uint64 targetId,Message* message,ObjectControllerCmdProperties* cmdProperties);

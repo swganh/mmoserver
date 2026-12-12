@@ -123,7 +123,15 @@ and friends (#21).
    and politicians.
 8. **Content** (phase 4, on the script API from phase 3): quests, theme
    parks, points of interest, dungeons.
-9. **Jedi**, last, as in the game.
+9. **Jedi**, last, as in the game. The unlock changed over pre-CU:
+   the hologrind (a hidden, random set of professions to master, with
+   holocron hints), then Publish 10's Force-sensitive village and Jedi
+   Trials (August 2004, the Publish 14 client's own). Raised Dec 2026:
+   make the unlock a script (Lua) with these routes built in, so a
+   community picks one or writes its own. The lightsaber components
+   (krayt pearls, power crystals) come with it: loot pools for the
+   creatures that dropped them (migration 110's `loot_pool_items`), and
+   their quality when lightsaber crafting exists.
 
 Refactoring, scripts first (phase 3), comes in where a step needs it:
 content (step 8) waits on the script API.
@@ -297,7 +305,10 @@ calculator.
   the ConnectionServer bound to localhost, or an admin message type on the
   existing cluster protocol relayed by a portal backend.
 - **QA helpers**: issue reports from in game (with position and
-  character), test-character presets, and server metrics (below).
+  character), test-character presets, and server metrics (below). Raised
+  Dec 2026 for public testing: the client has its own bug report window,
+  whose reports the server could store for the portal to list (a bug list
+  testers and staff can read and close, tied to `docs/KNOWN_ISSUES.md`).
 - **Terminal configuration**: a page to choose which terminals are placed
   and what they offer (for example the character builder terminals, with
   options added as features are tested).

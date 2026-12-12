@@ -1,0 +1,87 @@
+/*
+---------------------------------------------------------------------------------------
+This source file is part of SWG:ANH (Star Wars Galaxies - A New Hope - Server Emulator)
+
+For more information, visit http://www.swganh.com
+
+Copyright (c) 2006 - 2010 The SWG:ANH Team
+---------------------------------------------------------------------------------------
+Use of this source code is governed by the GPL v3 license that can be found
+in the COPYING file or at http://www.gnu.org/licenses/gpl-3.0.html
+
+This library is free software; you can redistribute it and/or
+modify it under the terms of the GNU Lesser General Public
+License as published by the Free Software Foundation; either
+version 2.1 of the License, or (at your option) any later version.
+
+This library is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+Lesser General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public
+License along with this library; if not, write to the Free Software
+Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+---------------------------------------------------------------------------------------
+*/
+
+#ifndef SRC_COMMON_PORTAL_LAYOUT_H_
+#define SRC_COMMON_PORTAL_LAYOUT_H_
+
+#include <string>
+#include <vector>
+
+namespace common {
+
+// A building's portal layout, the client's .pob (KNOWN_ISSUES #66), as far
+// as the server uses it: its cells and each cell's collision, the walls a
+// sight line can't pass. Read from the client's own files in
+// data/navigation (never in the repository).
+//
+// The format, as read from the Publish 14 client's files: an IFF (FORM
+// sizes big-endian, data little-endian): FORM PRTO / FORM 0003 or 0004 /
+// DATA (portal count, cell count), FORM PRTS (the doorways), FORM CELS of
+// FORM CELL / FORM 0005: DATA (portal count, whether the world is seen
+// from it, the cell's name, its appearance, then its floor), the cell's
+// collision, its portals and lights; then FORM PGRF (the path graph).
+// The collision is FORM CMSH / FORM 0000 / FORM IDTL / FORM 0000 with
+// VERT (x, y, z floats) and INDX (int32, three a triangle); a box,
+// FORM EXBX / FORM 0001 with BOX (max x, y, z, min x, y, z); FORM CMPT and
+// FORM DTAL group shapes; FORM EXSP (a bounding sphere) and FORM NULL add
+// nothing. Cell 0 (r0) is the building's outside: its collision is the
+// outer walls and roof.
+struct LayoutPoint
+{
+    float x;
+    float y;
+    float z;
+};
+
+struct LayoutTriangle
+{
+    LayoutPoint a;
+    LayoutPoint b;
+    LayoutPoint c;
+};
+
+struct LayoutCell
+{
+    std::string name;
+    std::vector<LayoutTriangle> collision;
+};
+
+struct PortalLayout
+{
+    std::vector<LayoutCell> cells;
+};
+
+// Reads a .pob's bytes. False if they aren't a portal layout.
+bool ReadPortalLayout(const std::string& bytes, PortalLayout* layout);
+
+// Whether the segment from p to q passes through the triangle (Moller and
+// Trumbore's test, either face).
+bool SegmentHitsTriangle(const LayoutPoint& p, const LayoutPoint& q, const LayoutTriangle& t);
+
+}  // namespace common
+
+#endif  // SRC_COMMON_PORTAL_LAYOUT_H_

@@ -70,6 +70,21 @@ public:
     int32					getDI() {
         return mDI;
     }
+    // A page's %DI and %TO (a string key, or custom text), for an NPC's
+    // conversation events.
+    void					setDI(int32 di) {
+        mDI = di;
+    }
+    void					setTO(const BString& stfFile, const BString& stfVariable) {
+        mTOStfFile = stfFile;
+        mTOStfVariable = stfVariable;
+        mTOCustom = L"";
+    }
+    void					setTOCustom(const wchar_t* custom) {
+        mTOStfFile = "";
+        mTOStfVariable = "";
+        mTOCustom = custom;
+    }
     BString					getTTStfFile() {
         return mTTStfFile;
     }

@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 ---------------------------------------------------------------------------------------
 */
 #include "CharacterBuilderTerminal.h"
+#include "FactionManager.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -56,6 +57,25 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "Utils/rand.h"
 //=============================================================================
+
+namespace {
+// The frog's faction standing entries ("Currently testing").
+struct FrogFactionAction
+{
+    const char* label;
+    const char* faction;  // NULL: both sides
+    int32       points;   // 0: back to 0
+};
+const FrogFactionAction kFrogFactionActions[] = {
+    {"Rebel standing +100", "rebel", 100},
+    {"Rebel standing +1000", "rebel", 1000},
+    {"Rebel standing -100", "rebel", -100},
+    {"Imperial standing +100", "imperial", 100},
+    {"Imperial standing +1000", "imperial", 1000},
+    {"Imperial standing -100", "imperial", -100},
+    {"Rebel and Imperial standing to 0", NULL, 0},
+};
+}
 
 CharacterBuilderTerminal::CharacterBuilderTerminal() : Terminal(), mSortedList(NULL)
 {
@@ -109,6 +129,12 @@ void CharacterBuilderTerminal::InitMenus()
         {"Basic camp kit", 1970},
         {"Improved camp kit", 1972},
     };
+    // The civil war (docs/FACTIONS.md): standing to test joining, promotions
+    // and the caps, through FactionManager's rules and the client's messages.
+    for (const FrogFactionAction& entry : kFrogFactionActions)
+    {
+        mTestKitMenu.push_back(entry.label);
+    }
     for (const auto& entry : testKit)
     {
         mTestKitMenu.push_back(entry.first);
@@ -2541,7 +2567,9 @@ void CharacterBuilderTerminal::handleObjectMenuSelect(uint8 messageType,Object* 
         // bring up the terminal window
         if(playerObject && playerObject->isConnected())
         {
-            if(playerObject->getSurveyState() || playerObject->getSamplingState() || playerObject->isIncapacitated() || playerObject->isDead() || playerObject->states.checkState(CreatureState_Combat))
+            // A CSR may use it in combat too (testing a fight).
+            if(playerObject->getSurveyState() || playerObject->getSamplingState() || playerObject->isIncapacitated() || playerObject->isDead()
+                    || (playerObject->states.checkState(CreatureState_Combat) && !playerObject->getCsrTag()))
             {
                 return;
             }
@@ -2918,6 +2946,24 @@ void CharacterBuilderTerminal::_reopenCurrent(PlayerObject* player)
 
 void CharacterBuilderTerminal::_handleTestKitMenu(PlayerObject* player, uint32 action, int32 element, BString inputStr, UIWindow* window)
 {
+    const int32 factionActions = static_cast<int32>(sizeof(kFrogFactionActions) / sizeof(kFrogFactionActions[0]));
+    if (element >= 0 && element < factionActions)
+    {
+        const FrogFactionAction& entry = kFrogFactionActions[element];
+        if (!gFactionManager)
+            return;
+        for (const char* faction : {"rebel", "imperial"})
+        {
+            if (entry.faction && std::string(entry.faction) != faction)
+                continue;
+            // points 0: back to 0.
+            int32 points = entry.points ? entry.points
+                : -gFactionManager->standing(player, FactionManager::factionId(faction));
+            gFactionManager->adjustStanding(player, faction, points);
+        }
+        return;
+    }
+    element -= factionActions;
     if (element < 0 || element >= static_cast<int32>(mTestKitItems.size()))
         return;
     GiveItem(player, mTestKitItems[element]);

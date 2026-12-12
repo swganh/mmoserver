@@ -389,6 +389,21 @@ void WorldManager::destroyObject(Object* object)
 			// remove any timers we got running
 			removeCreatureHamToProcess(creature->getHam()->getTaskId());
 
+			// A corpse's unlooted items (temporary, LootManager) go with it:
+			// they are in the object map only, not the database.
+			if (Inventory* inventory = dynamic_cast<Inventory*>(creature->getEquipManager()->getEquippedObject(CreatureEquipSlot_Inventory)))
+			{
+				ObjectIDList leftover = *inventory->getObjects();
+				for (uint64 itemId : leftover)
+				{
+					if (Object* item = getObjectById(itemId))
+					{
+						inventory->removeObject(item);
+						destroyObject(item);
+					}
+				}
+			}
+
 			// Take the creature out of the world: off the grid, out of its cell
 			// (cells keep ids of their contents, and stale ids end up in
 			// building content lists), and gone from the clients that see it.

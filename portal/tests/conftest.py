@@ -70,7 +70,25 @@ CREATE TABLE {GAME}.command_table (
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 INSERT INTO {GAME}.command_table VALUES (1, 'broadcast', 'admin_broadcast'), (2, 'goto', 'admin'),
-  (3, 'kneel', '')
+  (3, 'kneel', '');
+CREATE TABLE {GAME}.galaxy (
+  galaxy_id int(5) NOT NULL AUTO_INCREMENT,
+  name char(32) NOT NULL DEFAULT '',
+  status int(10) unsigned NOT NULL DEFAULT '0',
+  last_update datetime NOT NULL,
+  PRIMARY KEY (galaxy_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+INSERT INTO {GAME}.galaxy VALUES (2, 'Test Galaxy', 0, NOW());
+CREATE TABLE {GAME}.config_process_list (
+  id int(10) unsigned NOT NULL DEFAULT '0',
+  status int(10) unsigned NOT NULL DEFAULT '0',
+  active int(10) unsigned NOT NULL DEFAULT '0',
+  name char(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+INSERT INTO {GAME}.config_process_list VALUES (0, 0, 1, 'login'), (1, 0, 1, 'connection'),
+  (2, 0, 0, 'unused'), (6, 0, 1, 'chat'), (8, 0, 0, 'corellia'), (19, 0, 1, 'tatooine'),
+  (41, 0, 1, 'tutorial')
 """
 
 

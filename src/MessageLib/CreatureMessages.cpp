@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 #include "MessageLib.h"
 
 #include "ZoneServer/Bank.h"
+#include "ZoneServer/Faction.h"
 #include "ZoneServer/Inventory.h"
 #include "ZoneServer/ObjectFactory.h"
 #include "ZoneServer/PlayerObject.h"
@@ -1041,7 +1042,8 @@ bool MessageLib::sendUpdatePvpStatus(CreatureObject* creatureObject,PlayerObject
 
     if (!statusMask)
     {
-        mMessageFactory->addUint32(creatureObject->getPvPStatus());
+        // Faction enemies of the viewer show as enemies (docs/FACTIONS.md).
+        mMessageFactory->addUint32(pvpStatusSeenBy(creatureObject, targetObject));
     }
     else
     {
@@ -1100,6 +1102,27 @@ void MessageLib::sendPostureUpdate(CreatureObject* creatureObject)
     mMessageFactory->addUint16(1);
     mMessageFactory->addUint16(11);
     mMessageFactory->addUint8(creatureObject->states.getPosture());
+
+    _sendToInRange(mMessageFactory->EndMessage(),creatureObject,5,true);
+}
+
+//======================================================================================================================
+//
+// Creature Deltas Type 3
+// update: faction rank (docs/FACTIONS.md)
+//
+
+void MessageLib::sendFactionRankUpdate(CreatureObject* creatureObject)
+{
+    mMessageFactory->StartMessage();
+    mMessageFactory->addUint32(opDeltasMessage);
+    mMessageFactory->addUint64(creatureObject->getId());
+    mMessageFactory->addUint32(opCREO);
+    mMessageFactory->addUint8(3);
+    mMessageFactory->addUint32(5);
+    mMessageFactory->addUint16(1);
+    mMessageFactory->addUint16(12);
+    mMessageFactory->addUint8(creatureObject->getFactionRank());
 
     _sendToInRange(mMessageFactory->EndMessage(),creatureObject,5,true);
 }

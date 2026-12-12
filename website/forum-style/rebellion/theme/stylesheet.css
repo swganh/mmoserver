@@ -1,4 +1,0 @@
-/*  SWG Rebellion, a prosilver child style.
-    prosilver's own stylesheet first, then the Rebellion look on top. */
-@import url("../../prosilver/theme/stylesheet.css");
-@import url("rebellion.css?v=1");

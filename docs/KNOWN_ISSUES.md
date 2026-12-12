@@ -56,6 +56,117 @@ of, or a building whose walls are turned (the rotation above). Parked for
 testers: target the wall (its Template), and the player's and the NPC's
 positions.
 
+Pathfinding, stage 1: walking round buildings (Dec 2026, to test; branch
+`pathfinding`). A chasing creature whose straight way to its target crosses
+a building's footprint goes round it instead of through it. A footprint is
+the convex outline of the building's outer walls near the ground (their
+lowest 3 m), from the same layouts, widened by 0.6 m; the creature walks to
+the next corner of the shortest way round (the outline widened by another
+0.6 m), worked out again at every step (`common::WayAround`,
+`BuildingCollision::wayRound`). Not yet: a target standing within 0.6 m
+of a wall (it is in the footprint, so the creature comes straight on),
+courtyards (a convex outline fills them), and creatures going into
+buildings. To test: run round a building with a creature after you; it
+follows round the corners.
+
+Tested on the VM: a creature followed round a guild hall, but an NPC still
+shot through walls, and one stood inside a building the player couldn't
+target: the client's own scenery. Most of a city's walls, pillars, archways
+and the like come from the client's world snapshot (`snapshot/<planet>.ws`),
+not the server's objects. `tools/client/scenery.py` reads each planet's
+snapshot, the objects' templates (`appearanceFilename`) and their
+appearances' collision shape (the second shape in a `.lod`'s or `.msh`'s
+`APPR`: boxes, meshes, cylinders, groups; a `.cmp`'s parts), and writes
+`data/navigation/scenery_<planet>.txt`; the zone reads its planet's at start.
+Its pieces now block sight and, those 1 m tall or more, the way, as a
+building does (4364 pieces on Tatooine from its city structures alone). The
+snapshot's rotation is w, x, y, z: with it, the walls' ends meet pillars (a
+median 1.1 m off, against 5 m turned the other ways). To test: no shots
+through Bestine's walls; creatures go round them. A row of walls and
+pillars is gone round one piece at a time, which may look hesitant.
+
+Tested on the VM: the sight log shows Bestine's city walls and the capitol's
+walls blocking shots, and archways letting them through their opening. But a
+dark trooper whose post is in a recess of the capitol (-1131, -3612) ran
+through the wall to the player: a convex footprint takes in the ground of a
+building's recesses, and a walker inside a footprint went straight on. The
+footprints are no longer used for the way: when a straight step would go
+through the walls (at knee or chest height), the walls near it are drawn
+onto a grid of half-metre cells from their own triangles (the upright ones,
+in a walker's height), widened by a walker's clearance, and the walker goes
+to the furthest point in sight along the shortest way over it (A*,
+`common::GridPath`, `BuildingCollision::nextStep`). The grid takes in
+whatever the straight way runs into, with 8 m round it (at most 256 cells a
+side, coarser for a big building). Checked on the capitol's walls: from the
+trooper's post, ways out to the far side and round it, none of whose legs
+crosses a wall. Footprints still serve the sight log.
+Confirmed on the VM (Dec 2026): the same trooper now finds its way out of
+its recess and round the capitol to the player.
+
+Pathfinding, indoors (Dec 2026, to test). A building's layout lists its
+cells' doorways (each cell's PRTL links: the portal, the cell beyond,
+whether passable; PRTS the portals' outlines), and its cells are its
+CellObjects in id order, as the snapshot numbers them (checked on the
+Tatooine cantina: cells 1-15 are 1028645-1028659). `common::FirstDoor`
+finds the first doorway on the shortest way from a point in one cell to a
+point in another (outdoors is cell 0); in every Tatooine layout tried, each
+room is reached from outdoors. A creature now chases into, through and out
+of buildings by their doorways: outdoors to the door (round walls), through
+it into the cell beyond, door to door, out again. It sees a target in the
+same cell, or through the doorway between their two cells (indoors and
+out), so it comes in rather than shooting through a wall. One indoors that
+gives up steps out by its doors before walking home, and the leash is
+measured in the world. Not yet: rooms' own walls and furniture (within a
+cell it walks straight), floors' heights between doorways (it goes from a
+doorway's floor to the next in a straight line), and buildings without a
+layout (as before).
+
+Tested on the VM: storm commandos by the Bestine bank shot through walls
+the sight log didn't know. Of the 415 buildings in Tatooine's snapshot,
+255 aren't in the server's `buildings` table (filler blocks, guard towers,
+parking garages, shuttleports, the bank), and `scenery.py` had left out
+all of `object/building/` as the server's. It now takes them in, their
+outer walls from their portal layout's first cell (else their appearance),
+and the zone leaves out the ones it has itself (their walls come from their
+layouts). Re-run `scenery.py` to have them.
+
+Confirmed on the VM (Dec 2026): an elite sand trooper followed the player
+into the Bestine cantina, by its door (the client didn't open the door for
+it: doors are the client's, opening for what it takes for a walker; the
+trooper went through all the same). With `scenery.py` re-run (Tatooine:
+6233 pieces, 5826 before), NPCs follow the player round the bank area
+rather than shooting through it.
+
+Ambient life (Dec 2026, to test): city droids wander. R2 to R5 astromechs,
+power, repair, bug and mouse droids among the filler NPCs (persistent_npcs,
+family 2, never moved before) stroll about within 8 m of their post, a walk
+at a time with a pause of 4-12 s, at 1 m/s, round the walls in the way, while
+a player is near (`WanderManager`; RECONSTRUCTED choices). Outdoors only for
+now: one indoors waits for the rooms' own walls. Tatooine has 16 R4s, 20 R3s,
+28 R2s, 30 R5s and 20 power droids among them.
+
+Furniture and rooms' walls (Dec 2026, to test). A room's walls and fixtures
+are its floor's edges: each cell names its floor (a .flr, after its
+appearance in the cell's DATA), whose triangles are the ground that can be
+walked (cut round the bar, the booths and the like). `common::ReadFloor`
+reads all four versions (0003-0005 without counts; all 4696 floors in the
+Publish 14 client); `common::FloorMap` draws a floor onto a half-metre grid
+once (open where a triangle lies under a cell's middle, with its height:
+the Bestine cantina's main room is 93 x 67 cells, 3979 open) and finds the
+next point over it. A creature in a room now walks over its floor to the
+next doorway or to its target, round the walls and fixtures, at the floor's
+height, and droids in rooms wander over theirs (4 m from their post; 6 on
+Tatooine, 4 on Naboo). Furniture the snapshot puts in rooms, and the
+server's own, aren't in yet.
+
+Tested on the VM: an Imperial scout trooper (a garrison post at -1485.6,
+-3639.6) followed the player into the cantina and then stood still while
+the player hid in the alcoves: its leash (64 m) held it at the edge, and the
+player, within its leash and rifle range, still counted as in the fight, so
+it neither came on nor gave up. A creature held at its leash that can't see
+its target now gives up after 8 s and goes home (out by the doors).
+Confirmed on the VM (Dec 2026): the trooper gave up and went home.
+
 ### 65. The mission browser's X doesn't close it — open, client side
 
 Seen Dec 2026: the window's Exit button closes it, its title-bar X does
@@ -419,7 +530,7 @@ just "[]:". The first hall's 36 stormtroopers ("Joe...") are not in the
 original tutorial, but the script does use some NPCs from the same block
 (the item room and bank room officers).
 
-### 5c. Object positions inside buildings are mirrored — not a bug
+### 5c. Object positions inside buildings are mirrored — right for half the buildings; fixed (migration 120)
 
 `Object::getWorldPosition` computes a building's contents at (-x, -z) of
 where they should be (for an unrotated building, world = (-x, y, -z)
@@ -434,6 +545,21 @@ gives -1151, -3615 and -1161, -3626 (the server's examine says the same),
 while a plain rotation of the cell position gives -1134, -3588 or
 -1169, -3566. The formula looks mirrored but matches SWG's conventions for
 a building's cells: it is right, nothing to change.
+
+Revisited (Dec 2026), from the client's world snapshot (`snapshot/tatooine.ws`):
+the formula was right only for buildings whose `oY` is positive. The
+snapshot places each static building with the same four rotation numbers as
+the `buildings` table, under the same object ids, but the table has the
+snapshot's first and third as its `oY` and `oW`: swapped. The formula undid
+the swap when `oY` was positive (as for building 926472) and turned the
+other 115 buildings the wrong way. Tested against the snapshot's own walls,
+lamps and terminals round each Tatooine building: the fewest stand inside a
+building's footprint with the swap undone (185, against 203 before and
+217-285 turned round or mirrored). Migration 120 swaps the static buildings'
+`oY` and `oW` back, and `getWorldPosition` is now a plain rotation, as for
+any other object (player houses, made by the server, already were; their
+signs (#30) use it). Building 926472's terminals come out where the radar
+read them, as before: -1151.4, -3615.1 and -1160.7, -3626.4.
 
 ### 5d. Sampling often yields nothing at low concentration — open
 

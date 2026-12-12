@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "WorldManager.h"
+#include "WanderManager.h"
 
 #include <cassert>
 
@@ -705,6 +706,7 @@ bool WorldManager::_handleVariousUpdates(uint64 callTime, void* ref)
     {
         gFactionManager->process();
     }
+    gWanderManager->process(GetCurrentGlobalTick());
     return true;
 }
 

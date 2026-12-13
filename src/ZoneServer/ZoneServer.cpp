@@ -261,7 +261,7 @@ ZoneServer::ZoneServer(int argc, char* argv[])
     FactionManager::Init(mDatabase, factionSettings);
     LootManager::Init(mDatabase);
     // Buildings' outer walls, for line of sight (KNOWN_ISSUES #66).
-    gBuildingCollision->init("navigation/");
+    gBuildingCollision->init("navigation/", mZoneName);
     (void)ForageManager::Instance();
     (void)ScoutManager::Instance();
     (void)NonPersistantObjectFactory::Instance();

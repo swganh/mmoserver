@@ -15,8 +15,17 @@ file, `building_layouts.txt`, from here):
 
     python3 -I tools/client/building_layouts.py <client folder> --archives tools/client/publish14_archives.txt
 
+And the scenery: the walls, pillars, archways and the like the client places
+itself from its world snapshot, which the servers have no objects for. This
+reads each planet's snapshot, the objects' templates and their appearances'
+collision, and writes `scenery_<planet>.txt` here (one for each planet; the
+zone reads its own):
+
+    python3 -I tools/client/scenery.py <client folder> --archives tools/client/publish14_archives.txt
+
 `build_server.sh` links this folder next to the servers as `navigation/`.
-Without `building_layouts.txt`, buildings don't block line of sight.
+Without `building_layouts.txt`, buildings don't block line of sight; without
+a planet's `scenery_<planet>.txt`, its scenery doesn't.
 
 `tre.py` keeps the paths inside the archives, so this folder ends up with
 `appearance/*.pob` and `appearance/collision/*.flr`. With a tool such as

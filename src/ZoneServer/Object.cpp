@@ -129,18 +129,18 @@ glm::vec3 Object::getWorldPosition() const
         return mPosition;
     }
 
-    // Get the length of the object's vector inside the root parent (generally a building).
-    float length = glm::length(mPosition);
+    // A position in a building's cells is in the building's own coordinates
+    // (its layout's), turned by the building's rotation. The static
+    // buildings' rotations had two of their parts swapped (migration 120;
+    // KNOWN_ISSUES #5c), which the formula here used to undo for half of
+    // them; now a plain rotation, as for every other object.
+    return root_parent->mPosition + glm::normalize(root_parent->mDirection) * mPosition;
+}
 
-    // Determine the translation angle.
-    float theta = glm::angle(root_parent->mDirection) - glm::atan(mPosition.x, mPosition.z);
-
-    // Calculate and return the object's position relative to root parent's position in the world.
-    return glm::vec3(
-               root_parent->mPosition.x + (sin(theta) * length),
-               root_parent->mPosition.y + mPosition.y,
-               root_parent->mPosition.z - (cos(theta) * length)
-           );
+// The reverse: a world position in a building's own coordinates.
+glm::vec3 Object::toBuildingCoordinates(const Object* building, const glm::vec3& world)
+{
+    return glm::inverse(glm::normalize(building->mDirection)) * (world - building->mPosition);
 }
 
 //=============================================================================

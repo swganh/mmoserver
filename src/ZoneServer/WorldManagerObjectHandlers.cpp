@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "ContainerManager.h"
 #include "WorldManager.h"
+#include "WanderManager.h"
 
 #include <cassert>
 
@@ -246,6 +247,15 @@ bool WorldManager::addObject(Object* object,bool manual)
 
 			if(creature->getCreoGroup() == CreoGroup_Shuttle)
 				mShuttleList.push_back(dynamic_cast<Shuttle*>(creature));
+
+			// City droids wander (WanderManager).
+			if (NPCObject* npc = dynamic_cast<NPCObject*>(creature))
+			{
+				if (npc->getNpcFamily() == NpcFamily_Filler)
+				{
+					gWanderManager->add(npc);
+				}
+			}
 
 			//create the creature in the world
 			gSpatialIndexManager->createInWorld(creature);

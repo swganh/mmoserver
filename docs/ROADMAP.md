@@ -268,6 +268,21 @@ steps"); Rage of the Wookiees and Trials of Obi-Wan came after the CU and
 need a later client and its protocol changes, so they are a per-server
 choice, not a default. `tools/client/tre.py` already reads the archives.
 
+**Ambient life.** Fill the cities and their buildings with people who move:
+thugs, commoners, traders and the like wandering the streets and through
+buildings, as the city droids already do (`WanderManager`: any filler NPC
+type can be given a wander; outdoors round walls, indoors over a room's
+floor and, with a route, room to room by the doorways). To work out with the
+spawn data: who wanders where, how far, and at what hours.
+
+The cantinas are empty: no bartender, no patrons, no band (live had a
+bartender and patrons in every cantina, and Figrin D'an and the Modal Nodes
+in Mos Eisley's). The client draws the building and its fixtures; the people
+are the server's spawn data, which has none for the cantinas' rooms. To
+fill: who stood or sat where (the cantinas' cells, by `cellIndex`), a few
+wandering between the bar and the tables over the room's floor
+(`FloorMap`), and no droids ("we don't serve their kind here").
+
 ## Phase 5: pre-CU gameplay
 
 Combat first (the heart of pre-CU; under way, see the status above and

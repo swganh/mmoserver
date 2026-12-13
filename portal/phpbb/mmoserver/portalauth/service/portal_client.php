@@ -98,6 +98,31 @@ class portal_client
 	}
 
 	/**
+	 * Whether passwords may be sent to this URL: https anywhere, plain http
+	 * only to this machine (exactly localhost, 127.0.0.1 or ::1, so that
+	 * names such as localhost.example.com don't pass).
+	 */
+	public static function url_allowed($url)
+	{
+		$parts = parse_url((string) $url);
+		if ($parts === false || empty($parts['scheme']) || empty($parts['host']))
+		{
+			return false;
+		}
+		if (isset($parts['user']) || isset($parts['pass']))
+		{
+			return false;
+		}
+		$scheme = strtolower($parts['scheme']);
+		if ($scheme === 'https')
+		{
+			return true;
+		}
+		$host = strtolower(trim($parts['host'], '[]'));
+		return $scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+	}
+
+	/**
 	 * @return array|null the decoded JSON answer, or null if there was none
 	 */
 	protected function request($method, $path, $body = null, &$status = 0)
@@ -108,7 +133,7 @@ class portal_client
 			return null;
 		}
 		$url = $this->portal_url() . $path;
-		if (stripos($url, 'https://') !== 0 && stripos($url, 'http://127.0.0.1') !== 0 && stripos($url, 'http://localhost') !== 0)
+		if (!self::url_allowed($url))
 		{
 			// Passwords only travel encrypted.
 			return null;

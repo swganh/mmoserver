@@ -89,6 +89,7 @@ struct structure
     uint32 condition;
     uint32 maint;
     uint64 lastMail;
+    BString name;   // player-given structure name, fills %TO in mails
 };
 
 //======================================================================================================================

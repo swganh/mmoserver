@@ -83,7 +83,8 @@ std::string Ints(std::initializer_list<int32_t> is)
 std::string CellData(const std::string& name)
 {
     return Chunk("DATA", Ints({1}) + std::string(1, '\0') + name + std::string(1, '\0') + "appearance/mesh/x.msh"
-                             + std::string(1, '\0') + std::string(1, '\0'));
+                             + std::string(1, '\0') + std::string(1, '\x01') + "appearance/collision/" + name
+                             + ".flr" + std::string(1, '\0'));
 }
 
 // A layout of two cells: r0, the outside, with one wall (a 10 x 10 square
@@ -96,9 +97,19 @@ std::string TwoCellLayout()
     std::string box = Form("CMPT", Form("0000", Form("CPST", Form("0000",
         Form("EXBX", Form("0001", Form("EXSP", Form("0001", Chunk("SPHR", Floats({0, 0, 0, 3}))))
                                    + Chunk("BOX ", Floats({1, 2, 3,  -1, -2, -3}))))))));
-    std::string r0 = Form("CELL", Form("0005", CellData("r0") + wall + Form("PRTL", Chunk("0004", "x"))));
-    std::string r1 = Form("CELL", Form("0005", CellData("r1") + box));
-    return Form("PRTO", Form("0003", Chunk("DATA", Ints({0, 2})) + Form("PRTS", "") + Form("CELS", r0 + r1)
+    // One portal, a 2 x 3 doorway at z = 5, between r0 and r1 (a 0004 link
+    // from r0, a 0005 one from r1).
+    std::string door = Chunk("PRTL", Ints({4}) + Floats({-1, 0, 5,  1, 0, 5,  1, 3, 5,  -1, 3, 5}));
+    std::string transform = Floats({1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0});
+    std::string fromOutside = Form("PRTL", Chunk("0004", std::string(1, '\x01') + Ints({0}) + std::string(1, '\x01')
+                                                         + Ints({1}) + "door_style" + std::string(1, '\0')
+                                                         + std::string(1, '\x01') + transform));
+    std::string fromInside = Form("PRTL", Chunk("0005", std::string(1, '\0') + std::string(1, '\x01') + Ints({0})
+                                                        + std::string(1, '\0') + Ints({0}) + std::string(1, '\0')
+                                                        + std::string(1, '\0') + transform));
+    std::string r0 = Form("CELL", Form("0005", CellData("r0") + wall + fromOutside));
+    std::string r1 = Form("CELL", Form("0005", CellData("r1") + box + fromInside));
+    return Form("PRTO", Form("0003", Chunk("DATA", Ints({1, 2})) + Form("PRTS", door) + Form("CELS", r0 + r1)
                                      + Form("PGRF", "")));
 }
 
@@ -113,6 +124,39 @@ TEST(PortalLayoutTest, ReadsCellsAndTheirCollision) {
     EXPECT_EQ("r1", layout.cells[1].name);
     EXPECT_EQ(12u, layout.cells[1].collision.size());  // a box: six faces
     EXPECT_FLOAT_EQ(5.0f, layout.cells[0].collision[0].a.z);
+    EXPECT_EQ("appearance/collision/r1.flr", layout.cells[1].floor);
+}
+
+TEST(PortalLayoutTest, ReadsAFloor) {
+    // Two triangles making a 4 x 4 square floor; a triangle's 60 bytes: its
+    // corners, then the rest (not read).
+    std::string tris = Ints({2});
+    for (auto corners : {std::vector<int32_t>{0, 1, 2}, std::vector<int32_t>{0, 2, 3}})
+    {
+        tris += Ints({corners[0], corners[1], corners[2]}) + std::string(48, '\0');
+    }
+    std::string flr = Form("FLOR", Form("0006", Chunk("VERT", Ints({4}) + Floats({0, 0, 0,  4, 0, 0,  4, 0, 4,  0, 0, 4}))
+                                                + Chunk("TRIS", tris)));
+    common::Floor floor;
+    ASSERT_TRUE(common::ReadFloor(flr, &floor));
+    ASSERT_EQ(2u, floor.triangles.size());
+    EXPECT_FLOAT_EQ(4.0f, floor.triangles[0].b.x);
+    EXPECT_FLOAT_EQ(4.0f, floor.triangles[1].c.z);
+    EXPECT_FALSE(common::ReadFloor("not a floor", &floor));
+}
+
+TEST(PortalLayoutTest, ReadsTheDoorways) {
+    PortalLayout layout;
+    ASSERT_TRUE(ReadPortalLayout(TwoCellLayout(), &layout));
+    ASSERT_EQ(1u, layout.portals.size());
+    EXPECT_EQ(4u, layout.portals[0].outline.size());
+    ASSERT_EQ(1u, layout.cells[0].links.size());
+    EXPECT_EQ(0, layout.cells[0].links[0].portal);
+    EXPECT_EQ(1, layout.cells[0].links[0].cell);
+    EXPECT_TRUE(layout.cells[0].links[0].passable);
+    ASSERT_EQ(1u, layout.cells[1].links.size());
+    EXPECT_EQ(0, layout.cells[1].links[0].cell);  // back outdoors
+    EXPECT_TRUE(layout.cells[1].links[0].passable);
 }
 
 TEST(PortalLayoutTest, RefusesWhatIsNotALayout) {
@@ -161,10 +205,20 @@ TEST(PortalLayoutTest, ReadsAClientLayout) {
     PortalLayout layout;
     ASSERT_TRUE(ReadPortalLayout(bytes.str(), &layout));
     ASSERT_FALSE(layout.cells.empty());
-    std::cout << path << ": " << layout.cells.size() << " cells";
+    std::cout << path << ": " << layout.cells.size() << " cells, " << layout.portals.size() << " portals";
     for (const auto& cell : layout.cells)
     {
-        std::cout << ", " << cell.name << " " << cell.collision.size();
+        for (const auto& link : cell.links)
+        {
+            ASSERT_GE(link.portal, 0);
+            ASSERT_LT(size_t(link.portal), layout.portals.size());
+            ASSERT_GE(link.cell, 0);
+            ASSERT_LT(size_t(link.cell), layout.cells.size());
+        }
+    }
+    for (const auto& cell : layout.cells)
+    {
+        std::cout << ", " << cell.name << " " << cell.collision.size() << " (" << cell.links.size() << " doorways)";
     }
     std::cout << std::endl;
 }
